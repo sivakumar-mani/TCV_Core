@@ -2,6 +2,8 @@ import { formatIndianDate } from '../shared/india-date';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatInputModule } from '@angular/material/input';
 import { ColDef } from 'ag-grid-community';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { EmployeeAttendanceServices } from '../services/employee-attendance-services';
@@ -15,7 +17,7 @@ import { TextareaFormField } from '../shared/textarea-form-field/textarea-form-f
 
 @Component({
   selector: 'app-employee-attendance',
-  imports: [CommonModule, ReactiveFormsModule, AgGridList, InputFormField, SelectFormField, TextareaFormField],
+  imports: [CommonModule, ReactiveFormsModule, AgGridList, InputFormField, SelectFormField, TextareaFormField, MatFormFieldModule, MatInputModule],
   templateUrl: './employee-attendance.html',
   styleUrl: './employee-attendance.scss',
 })
@@ -35,6 +37,8 @@ export class EmployeeAttendance {
     { field: 'employee_code', headerName: 'Code', maxWidth: 120 },
     { field: 'employee_name', headerName: 'Employee' },
     { field: 'status', headerName: 'Status', maxWidth: 130 },
+    { headerName: 'End Date', valueGetter: ({ data }) => data?.leave_end_date ?? data?.attendance_date, valueFormatter: (params) => this.displayDate(params.value) },
+    { headerName: 'Total Days', maxWidth: 130, valueGetter: ({ data }) => data?.leave_days ?? 1 },
     { field: 'check_in', headerName: 'Check In', maxWidth: 120 },
     { field: 'check_out', headerName: 'Check Out', maxWidth: 120 },
     { field: 'remarks', headerName: 'Remarks' },
@@ -65,6 +69,7 @@ export class EmployeeAttendance {
     this.form = this.fb.group({
       employee_id: ['', Validators.required],
       attendance_date: [this.toInputDate(new Date()), Validators.required],
+      leave_end_date: [''],
       status: ['PRESENT', Validators.required],
       check_in: [''],
       check_out: [''],
@@ -104,8 +109,17 @@ export class EmployeeAttendance {
     });
   }
 
+  get totalDays(): number | null {
+    const { attendance_date, leave_end_date, status } = this.form.value;
+    if (!attendance_date) return null;
+    if (status !== 'LEAVE' && !leave_end_date) return 1;
+    const start = Date.parse(attendance_date);
+    const end = Date.parse(leave_end_date);
+    return end >= start ? (end - start) / 86_400_000 + 1 : null;
+  }
+
   submit() {
-    if (this.form.invalid) {
+    if (this.form.invalid || this.totalDays === null) {
       this.form.markAllAsTouched();
       return;
     }
@@ -125,9 +139,15 @@ export class EmployeeAttendance {
 
   edit(row: any) {
     this.selectedId = row.attendance_id;
+    const hasRange = row.status === 'LEAVE' || Boolean(row.leave_end_date);
     this.form.patchValue({
       ...row,
-      attendance_date: this.toInputDate(row.attendance_date)
+      attendance_date: hasRange
+        ? this.displayDate(row.attendance_date).split('-').reverse().join('-')
+        : this.toInputDate(row.attendance_date),
+      leave_end_date: hasRange
+        ? this.displayDate(row.leave_end_date ?? row.attendance_date).split('-').reverse().join('-')
+        : ''
     });
   }
 

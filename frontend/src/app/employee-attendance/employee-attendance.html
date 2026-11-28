@@ -2,14 +2,22 @@
   <h2>{{ selectedId ? 'Edit Attendance' : 'Employee Attendance' }}</h2>
   <form [formGroup]="form" class="module-form" (ngSubmit)="submit()">
     <app-select-form-field [label]="'Employee'" [options]="employeeOptionList" [formControl]="$any(form.controls['employee_id'])"></app-select-form-field>
-    <app-input-form-field [label]="'Date'" [type]="'date'" [formControl]="$any(form.controls['attendance_date'])"></app-input-form-field>
     <app-select-form-field [label]="'Status'" [options]="statusOptionList" [formControl]="$any(form.controls['status'])"></app-select-form-field>
+    <app-input-form-field [label]="'Start Date'" [type]="'date'" [formControl]="$any(form.controls['attendance_date'])"></app-input-form-field>
+    <app-input-form-field [label]="'End Date'" [type]="'date'" [formControl]="$any(form.controls['leave_end_date'])"></app-input-form-field>
+    <mat-form-field appearance="outline" floatLabel="always">
+      <mat-label>Total Days</mat-label>
+      <input matInput type="number" [value]="totalDays ?? ''" readonly>
+      @if (totalDays === null && form.controls['attendance_date'].value) {
+        <mat-hint>Enter an end date on or after the start date.</mat-hint>
+      }
+    </mat-form-field>
     <app-input-form-field [label]="'Check In'" [type]="'time'" [formControl]="$any(form.controls['check_in'])"></app-input-form-field>
     <app-input-form-field [label]="'Check Out'" [type]="'time'" [formControl]="$any(form.controls['check_out'])"></app-input-form-field>
     <app-textarea-form-field class="span-2" [label]="'Remarks'" [rows]="2" [control]="$any(form.controls['remarks'])"></app-textarea-form-field>
     <div class="form-actions span-2">
       <button class="btn-no" type="button" (click)="reset()">Clear</button>
-      <button class="btn-yes" type="submit" [disabled]="form.invalid">{{ selectedId ? 'Update' : 'Save' }}</button>
+      <button class="btn-yes" type="submit" [disabled]="form.invalid || totalDays === null">{{ selectedId ? 'Update' : 'Save' }}</button>
     </div>
   </form>
 </div>

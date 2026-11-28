@@ -4,6 +4,8 @@ const ensureEmployeeAttendanceTable = async (conn) => {
             attendance_id INT AUTO_INCREMENT PRIMARY KEY,
             employee_id INT NOT NULL,
             attendance_date DATE NOT NULL,
+            leave_end_date DATE NULL,
+            leave_days INT UNSIGNED NULL,
             status ENUM('PRESENT','ABSENT','HALF_DAY','LEAVE','HOLIDAY') NOT NULL DEFAULT 'PRESENT',
             check_in TIME NULL,
             check_out TIME NULL,
@@ -16,6 +18,17 @@ const ensureEmployeeAttendanceTable = async (conn) => {
             INDEX idx_attendance_status (status)
         ) ENGINE=InnoDB CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+    const [columns] = await conn.query(
+        "SHOW COLUMNS FROM employee_attendance WHERE Field IN ('leave_end_date', 'leave_days')"
+    );
+    for (const [name, definition] of [['leave_end_date', 'DATE NULL'], ['leave_days', 'INT UNSIGNED NULL']]) {
+        if (columns.some(column => column.Field === name)) continue;
+        try {
+            await conn.query(`ALTER TABLE employee_attendance ADD COLUMN ${name} ${definition}`);
+        } catch (error) {
+            if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+        }
+    }
 };
 
 const ensureSalesTable = async (conn) => {

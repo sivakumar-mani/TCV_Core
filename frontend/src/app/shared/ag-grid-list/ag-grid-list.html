@@ -9,6 +9,16 @@
           placeholder="Search..."
           [(ngModel)]="quickFilterText">
       </span>
+      @if (canExport()) {
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+          [disabled]="!grid.api || exporting" (click)="exportGrid(grid.api, 'excel')">
+          <i class="bi bi-file-earmark-excel" aria-hidden="true"></i> Excel
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+          [disabled]="!grid.api || exporting" (click)="exportGrid(grid.api, 'pdf')">
+          <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> PDF
+        </button>
+      }
       <button
         *ngIf="canAdd()"
         type="button"
@@ -20,8 +30,12 @@
     </div>
   </div>
 
+  @if (exportError) {
+    <p class="text-danger" role="alert">{{ exportError }}</p>
+  }
+
   <div class="ag-grid-wrapper">
-    <ag-grid-angular
+    <ag-grid-angular #grid
       [theme]="theme"
       [rowData]="rowData"
       [columnDefs]="columnDefs"
