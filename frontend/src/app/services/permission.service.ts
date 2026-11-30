@@ -30,6 +30,7 @@ export class PermissionService {
     'cable-tv-account-pending': 'CABLE_TV_ACCOUNTS',
     'lo-accounts': 'LO_ACCOUNTS',
     'cable-tv-subscription-pending': 'CABLE_TV_SUBSCRIPTION_DUES',
+    'catv-dc-subscription-list': 'CABLE_TV_SUBSCRIPTION_DUES',
     'net-subscription-pending': 'NET_SUBSCRIPTION',
     'assign-net-collector': 'NET_SUBSCRIPTION',
     'net-subscription-append': 'NET_SUBSCRIPTION_APPEND',

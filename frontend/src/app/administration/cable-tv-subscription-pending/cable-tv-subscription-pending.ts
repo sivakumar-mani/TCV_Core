@@ -4,6 +4,7 @@ import { printSubscriptionReport } from '../../shared/subscription-report';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { NgxUiLoaderService } from 'ngx-ui-loader';
 import { CableTvServices } from '../../services/cable-tv-services';
 import { PermissionService } from '../../services/permission.service';
@@ -17,6 +18,8 @@ import { globalConstants } from '../../services/global-constants';
   styleUrl: './cable-tv-subscription-pending.scss'
 })
 export class CableTvSubscriptionPending {
+  readonly disconnected: boolean;
+  readonly title: string;
   customers: any[] = [];
   totalCustomers = 0;
   lookups: any = {};
@@ -56,8 +59,12 @@ export class CableTvSubscriptionPending {
     private cableTvService: CableTvServices,
     private loader: NgxUiLoaderService,
     private snackbar: Snackbar,
-    public permissions: PermissionService
-  ) {}
+    public permissions: PermissionService,
+    route: ActivatedRoute
+  ) {
+    this.disconnected = route.snapshot.data['disconnected'] === true;
+    this.title = this.disconnected ? 'CATV-DC Subscription List' : 'CATV Subscription';
+  }
 
   ngOnInit() {
     this.loadLookups();
@@ -115,7 +122,11 @@ export class CableTvSubscriptionPending {
 
   loadPendingSubscriptions() {
     this.loader.start();
-    this.cableTvService.getPendingSubscriptions({ ...this.filters, street_ids: this.filters.street_ids.join(',') }).subscribe({
+    this.cableTvService.getPendingSubscriptions({
+      ...this.filters,
+      street_ids: this.filters.street_ids.join(','),
+      disconnected: this.disconnected ? 'true' : undefined
+    }).subscribe({
       next: (response: any) => {
         this.loader.stop();
         this.customers = response?.customers || [];
@@ -142,7 +153,8 @@ export class CableTvSubscriptionPending {
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.href = url;
-    link.download = `CATV_Pending_Subscriptions_${this.today()}.csv`;
+    const reportName = this.disconnected ? 'CATV_DC_Pending_Subscriptions' : 'CATV_Pending_Subscriptions';
+    link.download = `${reportName}_${this.today()}.csv`;
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -165,7 +177,7 @@ export class CableTvSubscriptionPending {
       customer.stb_no || '-', Math.round(Number(customer.package_amount) || 0),
       (customer.pending_months || []).map((month: any) => this.monthLabel(month.subscription_month, month.subscription_year)).join(', ')
     ]);
-    if (!printSubscriptionReport('CATV Subscription Pending', headers, rows)) {
+    if (!printSubscriptionReport(this.disconnected ? this.title : 'CATV Subscription Pending', headers, rows)) {
       this.snackbar.openSnackbar('Allow pop-ups to print the subscription report', globalConstants.errorRegex);
     }
   }

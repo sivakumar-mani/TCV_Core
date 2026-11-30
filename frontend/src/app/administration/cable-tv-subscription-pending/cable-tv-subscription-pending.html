@@ -2,7 +2,7 @@
   <div class="page-header">
     <div>
       <p class="eyebrow">Cable TV Accounts</p>
-      <h1>CATV Subscription</h1>
+      <h1>{{ title }}</h1>
     </div>
     <div class="report-actions">
       <button type="button" class="primary" [disabled]="!customers.length" (click)="exportCsv()">Export Excel</button>
@@ -53,7 +53,7 @@
         <span *ngIf="selectedAreaName">Area: <strong>{{ selectedAreaName }}</strong></span>
         <span *ngIf="selectedStreetName">Street: <strong>{{ selectedStreetName }}</strong></span>
       </div>
-      <div>Total CATV Subscription Customers: <strong>{{ totalCustomers }}</strong></div>
+      <div>Total {{ disconnected ? 'Disconnected CATV' : 'CATV Subscription' }} Customers: <strong>{{ totalCustomers }}</strong></div>
     </div>
     <div class="table-scroll">
       <table>

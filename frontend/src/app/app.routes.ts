@@ -124,6 +124,12 @@ export const routes: Routes = [
             data:{ expectedRole:['admin','user'] }
         },
          {
+            path:'catv-dc-subscription-list',
+            loadComponent: ()=> import('./administration/cable-tv-subscription-pending/cable-tv-subscription-pending').then(n => n.CableTvSubscriptionPending),
+            canActivate:[RouteGuard],
+            data:{ expectedRole:['admin','user'], disconnected:true }
+        },
+         {
             path:'cable-tv-subscription-append',
             loadComponent: ()=> import('./administration/cable-tv-subscription-append/cable-tv-subscription-append').then(n => n.CableTvSubscriptionAppend),
             canActivate:[RouteGuard],

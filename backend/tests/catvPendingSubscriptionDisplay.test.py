@@ -11,6 +11,10 @@ QUERY = re.search(r'const \[subscriptions\] = await db.query\(\s*`([^`]+)`', DET
 PENDING_LIST = SOURCE[SOURCE.index('const getPendingSubscriptions ='):SOURCE.index('const subscriptionGenerationPeriod =')]
 PENDING_FILTERS = re.search(r'const filters = \[(.*?)\];', PENDING_LIST, re.S).group(1)
 PENDING_WHERE = ' AND '.join(match[2] for match in re.finditer(r'(["`\'])(.*?)\1', PENDING_FILTERS, re.S))
+DISCONNECTED_WHERE, REGULAR_WHERE = re.search(
+    r"""filters\.push\(req\.query\.disconnected === 'true'\s*\? "([^"]+)"\s*: "([^"]+)"\)""",
+    PENDING_LIST,
+).groups()
 
 
 class PendingSubscriptionDisplay(unittest.TestCase):
@@ -95,20 +99,31 @@ class PendingSubscriptionDisplay(unittest.TestCase):
           SELECT sub.subscription_id FROM cable_subscriptions sub
           JOIN cable_tv_customers c ON c.cable_customer_id = sub.cable_customer_id
           LEFT JOIN cable_approval_groups approval_group ON approval_group.approval_group_id = sub.approval_group_id
-          WHERE {PENDING_WHERE}
+          WHERE {PENDING_WHERE} AND
         """
+        def visible_ids(where):
+            return [row[0] for row in self.db.execute(pending_query + where)]
+
+        self.assertEqual(visible_ids(REGULAR_WHERE), [1])
+        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [])
         self.db.execute("UPDATE cable_tv_customers SET status='DISCONNECTED'")
-        self.assertEqual([row[0] for row in self.db.execute(pending_query)], [1])
+        self.assertEqual(visible_ids(REGULAR_WHERE), [])
+        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [1])
+        self.db.execute("UPDATE cable_subscriptions SET payment_status='PARTIAL', paid_amount=50, balance_amount=150")
+        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [1])
         self.db.execute("UPDATE cable_subscriptions SET approval_group_id=7")
         self.db.execute("INSERT INTO cable_approval_groups VALUES (7,'NEW_CUSTOMER_ONBOARDING')")
-        self.assertEqual([row[0] for row in self.db.execute(pending_query)], [1])
+        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [1])
         self.db.execute("INSERT INTO cable_customer_accounts VALUES (7,9516)")
-        self.assertEqual(list(self.db.execute(pending_query)), [])
+        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [])
         self.db.execute("DELETE FROM cable_customer_accounts")
         self.db.execute("UPDATE cable_tv_customers SET status='ACTIVE'")
-        self.assertEqual([row[0] for row in self.db.execute(pending_query)], [1])
+        self.assertEqual(visible_ids(REGULAR_WHERE), [1])
+        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [])
         self.db.execute("UPDATE cable_subscriptions SET payment_status='PAID'")
-        self.assertEqual(list(self.db.execute(pending_query)), [])
+        self.assertEqual(visible_ids(REGULAR_WHERE), [])
+        self.db.execute("UPDATE cable_tv_customers SET status='DISCONNECTED'")
+        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [])
 
     def test_partial_history_is_unchanged(self):
         self.db.execute("UPDATE cable_subscriptions SET payment_status='PARTIAL', paid_amount=50, balance_amount=150")

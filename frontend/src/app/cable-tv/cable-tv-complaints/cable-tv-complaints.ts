@@ -52,13 +52,25 @@ export class CableTvComplaints {
   filters = { search: '', status: 'OPEN', assigned_employee_id: '' };
   statuses = ['OPEN', 'COMPLETED'];
   updateStatuses = ['COMPLETED'];
-  readonly complaintSubjects = [
-    'Accessories Required', 'CCTV Not Working', 'Channel Problem/Package Change',
-    'Disconnection', 'Internet Not Working', 'Location Change', 'New Connection /Enquiry',
-    'Other CATV Issue', 'Picture Not Clear', 'Recharge / Payment Collection', 'Reconnection',
-    'Retrieve Box', 'Signal Issue/ Bad Signal', 'Slow Internet', 'STB Problem', 'Subscription Failure',
-    'Wire Cut / Cable Fault'
-  ];
+  private readonly complaintSubjectsByCategory = {
+    CATV: [
+      'New Connection Enquiry',
+      '100 - Poor Signal',
+      '400/404 - Subscription',
+      'STB Fault',
+      'Accessories Required',
+      'Channel Problem/Package Change',
+      'Reconnection',
+      'Location Change',
+      'Recharge / Payment Collection',
+      'Retrieve Box',
+      'Disconnection',
+      'Others'
+    ],
+    CCTV: ['CCTV not working', 'New Installation', 'Others'],
+    NET: ['Net not working', 'Fiber cut', 'Pon Red Light', 'Net Slow issue', 'OTT Package Problem', 'Other'],
+    ANONYMOUS: ['New Catv connection Enquiry', 'New Net connection Enquiry', 'Complaint / Others']
+  };
   complaint = this.emptyComplaint();
   attempt = this.emptyAttempt();
 
@@ -102,6 +114,10 @@ export class CableTvComplaints {
 
   get availableUpdateStatuses() {
     return this.updateStatuses;
+  }
+
+  get complaintSubjects(): readonly string[] {
+    return this.complaintSubjectsByCategory[this.callerType];
   }
 
   get registrationCustomers() {
@@ -230,6 +246,7 @@ export class CableTvComplaints {
 
   onCallerTypeChange() {
     this.complaint.complainant_type = this.callerType;
+    this.complaint.subject = '';
     this.complaint.customer_id = null;
     this.customerSearch = '';
     this.customers = this.callerType === 'ANONYMOUS' ? [] : this.customerDirectories[this.callerType] || [];
@@ -243,6 +260,10 @@ export class CableTvComplaints {
   registerComplaint() {
     if (!this.complaint.subject?.trim()) {
       this.showError('Subject is required');
+      return;
+    }
+    if (!this.complaintSubjects.includes(this.complaint.subject)) {
+      this.showError('Select a subject for the chosen category');
       return;
     }
     if (!this.complaint.nature_of_complaint?.trim()) {
