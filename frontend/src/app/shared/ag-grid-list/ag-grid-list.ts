@@ -54,6 +54,11 @@ export class AgGridList {
   exportError = '';
   exporting = false;
 
+  resetFilters(api: GridApi): void {
+    this.quickFilterText = '';
+    api.setFilterModel(null);
+  }
+
   canExport(): boolean {
     return this.permissions.isAdmin();
   }

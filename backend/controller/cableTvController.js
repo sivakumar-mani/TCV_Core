@@ -2127,7 +2127,13 @@ const getPendingSubscriptions = async (req, res) => {
     const filters = [
       "sub.approval_status IN ('PENDING','APPROVED')",
       "sub.payment_status IN ('PENDING','PARTIAL')",
-      "COALESCE(approval_group.group_type, '') <> 'NEW_CUSTOMER_ONBOARDING'",
+      // Initial subscription dues already included in an enrollment account are collected there.
+      `(COALESCE(approval_group.group_type, '') <> 'NEW_CUSTOMER_ONBOARDING'
+        OR NOT EXISTS (
+          SELECT 1 FROM cable_customer_accounts enrollment_account
+          WHERE enrollment_account.approval_group_id = sub.approval_group_id
+            AND enrollment_account.cable_customer_id = sub.cable_customer_id
+        ))`,
       'GREATEST(COALESCE(sub.balance_amount, sub.amount - sub.paid_amount), 0) > 0'
     ];
     const values = [];
@@ -3360,9 +3366,13 @@ const getCableCustomerById = async (req, res) => {
     );
     const [subscriptions] = await db.query(
       `SELECT sub.*,
-              CASE WHEN sub.payment_status = 'PENDING' AND COALESCE(sub.approval_status, '') <> 'PENDING' THEN ROUND(COALESCE((SELECT SUM(active_cp.package_price) FROM cable_customer_packages active_cp WHERE active_cp.cable_customer_id = sub.cable_customer_id AND active_cp.is_active = 1 AND active_cp.approval_status = 'APPROVED'), 0) * (CASE WHEN sub.billing_basis = 'DAY' THEN sub.number_of_days_or_months / DAY(LAST_DAY(sub.start_date)) ELSE COALESCE(NULLIF(sub.received_count, 0), 1) END), 0)
+              CASE WHEN sub.payment_status = 'PENDING' AND COALESCE(sub.approval_status, '') <> 'PENDING'
+                     AND active_packages.total > 0
+                THEN ROUND(active_packages.total * (CASE WHEN sub.billing_basis = 'DAY' THEN sub.number_of_days_or_months / DAY(LAST_DAY(sub.start_date)) ELSE COALESCE(NULLIF(sub.received_count, 0), 1) END), 0)
                 ELSE sub.amount END AS amount,
-              CASE WHEN sub.payment_status = 'PENDING' AND COALESCE(sub.approval_status, '') <> 'PENDING' THEN GREATEST(ROUND(COALESCE((SELECT SUM(active_cp.package_price) FROM cable_customer_packages active_cp WHERE active_cp.cable_customer_id = sub.cable_customer_id AND active_cp.is_active = 1 AND active_cp.approval_status = 'APPROVED'), 0) * (CASE WHEN sub.billing_basis = 'DAY' THEN sub.number_of_days_or_months / DAY(LAST_DAY(sub.start_date)) ELSE COALESCE(NULLIF(sub.received_count, 0), 1) END), 0) - COALESCE(sub.paid_amount, 0), 0)
+              CASE WHEN sub.payment_status = 'PENDING' AND COALESCE(sub.approval_status, '') <> 'PENDING'
+                     AND active_packages.total > 0
+                THEN GREATEST(ROUND(active_packages.total * (CASE WHEN sub.billing_basis = 'DAY' THEN sub.number_of_days_or_months / DAY(LAST_DAY(sub.start_date)) ELSE COALESCE(NULLIF(sub.received_count, 0), 1) END), 0) - COALESCE(sub.paid_amount, 0), 0)
                 WHEN sub.payment_status = 'PAID' THEN 0
                 ELSE sub.balance_amount END AS balance_amount,
               CASE WHEN sub.payment_status = 'PAID' AND COALESCE(sub.paid_amount, 0) <= 0
@@ -3378,6 +3388,21 @@ const getCableCustomerById = async (req, res) => {
               ) AS collected_by_display,
               NULLIF(TRIM(CONCAT_WS(' ', mapped.first_name, mapped.last_name)), '') AS payment_mapped_employee_name
        FROM cable_subscriptions sub
+       JOIN cable_tv_customers customer ON customer.cable_customer_id = sub.cable_customer_id
+       LEFT JOIN (
+         SELECT cable_customer_id, SUM(package_price) AS total
+         FROM cable_customer_packages
+         WHERE is_active = 1 AND approval_status = 'APPROVED'
+         GROUP BY cable_customer_id
+       ) active_packages ON active_packages.cable_customer_id = sub.cable_customer_id
+         AND customer.status <> 'DISCONNECTED'
+         AND NOT EXISTS (
+           SELECT 1 FROM cable_customer_stbs reactivation
+           WHERE reactivation.cable_customer_id = sub.cable_customer_id
+             AND reactivation.approval_status = 'APPROVED'
+             AND reactivation.update_reason = 'REACTIVATE'
+             AND reactivation.updated_date >= sub.start_date
+         )
        LEFT JOIN cable_customer_packages cp ON cp.customer_package_id = sub.customer_package_id
        LEFT JOIN cable_package_master pkg ON pkg.package_id = cp.package_id
        LEFT JOIN employees collected ON collected.employee_id = sub.collected_by_employee_id

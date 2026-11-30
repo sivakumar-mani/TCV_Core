@@ -9,6 +9,10 @@
           placeholder="Search..."
           [(ngModel)]="quickFilterText">
       </span>
+      <button type="button" class="btn btn-sm btn-outline-secondary"
+        [disabled]="!grid.api" (click)="resetFilters(grid.api)">
+        <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset Filters
+      </button>
       @if (canExport()) {
         <button type="button" class="btn btn-sm btn-outline-secondary"
           [disabled]="!grid.api || exporting" (click)="exportGrid(grid.api, 'excel')">
