@@ -106,9 +106,10 @@ class PendingSubscriptionDisplay(unittest.TestCase):
 
         self.assertEqual(visible_ids(REGULAR_WHERE), [1])
         self.assertEqual(visible_ids(DISCONNECTED_WHERE), [])
-        self.db.execute("UPDATE cable_tv_customers SET status='DISCONNECTED'")
-        self.assertEqual(visible_ids(REGULAR_WHERE), [])
-        self.assertEqual(visible_ids(DISCONNECTED_WHERE), [1])
+        for status in ('DISCONNECTED', 'RETRIEVED'):
+            self.db.execute("UPDATE cable_tv_customers SET status=?", [status])
+            self.assertEqual(visible_ids(REGULAR_WHERE), [])
+            self.assertEqual(visible_ids(DISCONNECTED_WHERE), [1])
         self.db.execute("UPDATE cable_subscriptions SET payment_status='PARTIAL', paid_amount=50, balance_amount=150")
         self.assertEqual(visible_ids(DISCONNECTED_WHERE), [1])
         self.db.execute("UPDATE cable_subscriptions SET approval_group_id=7")
@@ -122,7 +123,7 @@ class PendingSubscriptionDisplay(unittest.TestCase):
         self.assertEqual(visible_ids(DISCONNECTED_WHERE), [])
         self.db.execute("UPDATE cable_subscriptions SET payment_status='PAID'")
         self.assertEqual(visible_ids(REGULAR_WHERE), [])
-        self.db.execute("UPDATE cable_tv_customers SET status='DISCONNECTED'")
+        self.db.execute("UPDATE cable_tv_customers SET status='RETRIEVED'")
         self.assertEqual(visible_ids(DISCONNECTED_WHERE), [])
 
     def test_partial_history_is_unchanged(self):

@@ -311,6 +311,18 @@ export const routes: Routes = [
                 expectedRole:['admin']
             }
         },
+        {
+            path:'sales/add',
+            loadComponent: ()=> import('./sales/sales').then(n => n.Sales),
+            canActivate:[RouteGuard],
+            data:{ expectedRole:['admin'], invoiceEditor:true }
+        },
+        {
+            path:'sales/edit/:salesId',
+            loadComponent: ()=> import('./sales/sales').then(n => n.Sales),
+            canActivate:[RouteGuard],
+            data:{ expectedRole:['admin'], invoiceEditor:true }
+        },
          {
             path:'customer-payments',
             loadComponent: ()=> import('./customer-payments/customer-payments').then(n => n.CustomerPayments),

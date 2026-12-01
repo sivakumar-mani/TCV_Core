@@ -56,6 +56,10 @@ export class CustomerForm {
     { label: 'Corporate', value: 'CORPORATE' },
     { label: 'Service', value: 'SERVICE' }
   ];
+  billingServiceOptions = [
+    { label: 'CCTV', value: 'CCTV' },
+    { label: 'Solar', value: 'SOLAR' }
+  ];
 
   statusList = [
     { label: 'Active', value: 1 },
@@ -91,6 +95,7 @@ export class CustomerForm {
       email: ['', Validators.email],
       gst_no: [''],
       customer_type: ['RETAIL', Validators.required],
+      billing_service_type: ['CCTV'],
       marketing_employee_id: [null],
       referral_details: [''],
       address: ['', Validators.required],
@@ -191,6 +196,11 @@ export class CustomerForm {
           ...customerData,
           status: customerData.status ?? customerData.is_active
         });
+        if (customerData.billing_source_id) {
+          const billingService = this.customerForm.get('billing_service_type');
+          billingService?.reset(null);
+          billingService?.disable();
+        }
         if (this.isReviewMode) this.customerForm.disable();
       },
       error: (error: any) => {

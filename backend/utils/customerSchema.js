@@ -1,3 +1,5 @@
+const { ensureBillingCustomers } = require('./invoiceCustomerSchema');
+
 const CUSTOMER_SALUTATION_DDL =
     "ENUM('Mr/Mrs/Ms','Mr.','Mrs.','Ms.','M/S') NOT NULL DEFAULT 'Mr/Mrs/Ms'";
 
@@ -119,6 +121,7 @@ const ensureCustomerSchema = async (conn) => {
     await ensureCustomerSalutationColumn(conn);
     await ensureCustomerReferenceColumns(conn);
     await ensureCustomerApprovalColumns(conn);
+    await ensureBillingCustomers(conn);
 };
 
 module.exports = {

@@ -47,11 +47,12 @@ export function downloadInvoicePdf(invoice: any, displayDate: (value: string | D
   const tableTop = 584;
   const headerHeight = 24;
   const rowHeight = 22;
-  const summaryBottom = 140;
-  const totalsHeight = 6 * 18;
+  const summaryBottom = 36;
+  // Reserve room for the terms and payment card at the full-page item count.
+  const summaryHeight = 216;
 
   const invoiceItems = invoice.items || [];
-  const rowsPerPage = Math.floor((tableTop - headerHeight - summaryBottom - totalsHeight) / rowHeight);
+  const rowsPerPage = Math.floor((tableTop - headerHeight - summaryBottom - summaryHeight) / rowHeight);
   const pageCount = Math.max(1, Math.ceil(invoiceItems.length / rowsPerPage));
   const pageStreams: string[] = [];
 
@@ -149,9 +150,26 @@ export function downloadInvoicePdf(invoice: any, displayDate: (value: string | D
         text(totalsLeft + 8, rowBottom + 5, 9, label);
         rightText(right - 8, rowBottom + 5, 9, number(value));
       });
-      text(left + 10, summaryBottom + 10, 7, 'Thank you for giving us the opportunity to serve you.');
-
-      text(left + 10, summaryBottom - 16, 10, 'Please transfer the amount:');
+      const cardLeft = left + 10;
+      const cardRight = totalsLeft - 10;
+      const cardTop = termsY - 4;
+      const cardBottom = cardTop - 104;
+      const radius = 8;
+      const curve = 4.42;
+      commands.push([
+        'q 0.93 0.96 1 rg 0.56 0.65 0.78 RG 0.8 w',
+        `${cardLeft + radius} ${cardBottom} m`,
+        `${cardRight - radius} ${cardBottom} l`,
+        `${cardRight - radius + curve} ${cardBottom} ${cardRight} ${cardBottom + radius - curve} ${cardRight} ${cardBottom + radius} c`,
+        `${cardRight} ${cardTop - radius} l`,
+        `${cardRight} ${cardTop - radius + curve} ${cardRight - radius + curve} ${cardTop} ${cardRight - radius} ${cardTop} c`,
+        `${cardLeft + radius} ${cardTop} l`,
+        `${cardLeft + radius - curve} ${cardTop} ${cardLeft} ${cardTop - radius + curve} ${cardLeft} ${cardTop - radius} c`,
+        `${cardLeft} ${cardBottom + radius} l`,
+        `${cardLeft} ${cardBottom + radius - curve} ${cardLeft + radius - curve} ${cardBottom} ${cardLeft + radius} ${cardBottom} c`,
+        'h B Q'
+      ].join('\n'));
+      text(cardLeft + 10, cardTop - 14, 10, 'Please transfer the amount:');
       [
         'CA No: 510909010042677',
         'TIME CABLE VISION',
@@ -162,8 +180,9 @@ export function downloadInvoicePdf(invoice: any, displayDate: (value: string | D
         'City: Chennai',
         'UPI PAYMENT NO.: 9884543540'
       ].forEach((detail, index) => {
-        text(left + 10, summaryBottom - 29 - index * 10, 8, detail);
+        text(cardLeft + 10, cardTop - 25 - index * 10, 8, detail);
       });
+      text(left + 10, summaryBottom - 12, 7, 'Thank you for giving us the opportunity to serve you.');
     }
 
     pageStreams.push(`${commands.join('\n')}\n`);

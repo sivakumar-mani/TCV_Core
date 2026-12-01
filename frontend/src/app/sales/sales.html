@@ -1,29 +1,136 @@
-<div class="form-section">
-  <h2>{{ customerInvoiceId ? 'Create Customer Invoice' : selectedId ? 'Edit Sale' : 'Sales Invoice' }}</h2>
-  <form [formGroup]="form" class="module-form" (ngSubmit)="submit()">
-    <app-input-form-field [label]="'Invoice No'" [type]="'text'" [formControl]="$any(form.controls['invoice_no'])"></app-input-form-field>
+<div class="form-section" *ngIf="invoiceEditor || customerInvoiceId">
+  <h2>{{ customerInvoiceId ? 'Create Customer Invoice' : selectedId ? 'Edit Invoice' : 'Create Invoice' }}</h2>
+  <form [formGroup]="form" class="module-form" [class.invoice-editor-form]="invoiceEditor" (ngSubmit)="submit()">
+    <app-input-form-field [label]="'Invoice No'" [type]="'text'" [readonly]="invoiceEditor" [formControl]="$any(form.controls['invoice_no'])"></app-input-form-field>
     <app-input-form-field [label]="'Date'" [type]="'date'" [formControl]="$any(form.controls['invoice_date'])"></app-input-form-field>
-    <app-select-form-field [label]="'Customer'" [options]="customerOptionList" [formControl]="$any(form.controls['customer_id'])"></app-select-form-field>
-    <app-input-form-field [label]="'Total'" [type]="'number'" [formControl]="$any(form.controls['total_amount'])"></app-input-form-field>
+    <app-select-form-field *ngIf="invoiceEditor" [label]="'Customer Type'" [options]="invoiceCustomerTypes"
+      [formControl]="$any(form.controls['invoice_customer_type'])"></app-select-form-field>
+    <div>
+      <app-select-form-field [label]="'Customer'" [options]="customerOptionList" [formControl]="$any(form.controls['customer_id'])"></app-select-form-field>
+      <small *ngIf="newInvoice && !customersLoading && customerOptionList.length === 1">
+        No customers found for the selected type.
+      </small>
+    </div>
+    @if (invoiceEditor) {
+      <label class="span-3">Quotation or Work Order
+        <select class="form-select" [ngModel]="source" [ngModelOptions]="{standalone:true}"
+          (ngModelChange)="selectSource($event)" [disabled]="!form.get('customer_id')?.value || !!selectedId || optionsLoading">
+          <option value="">Standalone invoice</option>
+          <optgroup label="Quotations" *ngIf="quotations.length">
+            <option *ngFor="let quotation of quotations" [value]="'quotation_id:' + quotation.quotation_id">{{ quotation.quotation_no }}</option>
+          </optgroup>
+          <optgroup label="Work Orders" *ngIf="workOrders.length">
+            <option *ngFor="let order of workOrders" [value]="'work_order_id:' + order.work_order_id">
+              {{ order.work_order_no }} ({{ order.work_status }} / {{ order.approval_status }})
+            </option>
+          </optgroup>
+        </select>
+      </label>
+    }
+    <app-input-form-field *ngIf="!newInvoice" [label]="'Total'" [type]="'number'" [readonly]="itemTotalsLocked" [formControl]="$any(form.controls['total_amount'])"></app-input-form-field>
     <app-input-form-field [label]="'Discount'" [type]="'number'" [formControl]="$any(form.controls['discount_amount'])"></app-input-form-field>
-    <app-input-form-field [label]="'Tax'" [type]="'number'" [formControl]="$any(form.controls['tax_amount'])"></app-input-form-field>
-    <app-input-form-field [label]="'Net'" [type]="'number'" [formControl]="$any(form.controls['net_amount'])"></app-input-form-field>
+    <app-input-form-field *ngIf="!newInvoice" [label]="'Tax'" [type]="'number'" [readonly]="itemTotalsLocked" [formControl]="$any(form.controls['tax_amount'])"></app-input-form-field>
+    <app-input-form-field *ngIf="!newInvoice" [label]="'Net'" [type]="'number'" [readonly]="itemTotalsLocked" [formControl]="$any(form.controls['net_amount'])"></app-input-form-field>
     <app-input-form-field [label]="'Paid'" [type]="'number'" [formControl]="$any(form.controls['paid_amount'])"></app-input-form-field>
     <app-select-form-field [label]="'Payment Mode'" [options]="paymentModeOptions" [formControl]="$any(form.controls['payment_mode'])"></app-select-form-field>
     <app-input-form-field [label]="'Paid Date'" [type]="'date'" [formControl]="$any(form.controls['paid_date'])"></app-input-form-field>
     <app-input-form-field [label]="'Payment Reference'" [type]="'text'" [formControl]="$any(form.controls['payment_reference'])"></app-input-form-field>
-    <app-select-form-field [label]="'Payment Status'" [options]="paymentStatusOptions" [formControl]="$any(form.controls['payment_status'])"></app-select-form-field>
+    <app-select-form-field *ngIf="!invoiceEditor" [label]="'Payment Status'" [options]="paymentStatusOptions" [formControl]="$any(form.controls['payment_status'])"></app-select-form-field>
     <app-select-form-field [label]="'Sales Status'" [options]="salesStatusOptions" [formControl]="$any(form.controls['sales_status'])"></app-select-form-field>
-    <app-input-form-field [label]="'Due Date'" [type]="'date'" [formControl]="$any(form.controls['due_date'])"></app-input-form-field>
-    <app-textarea-form-field class="span-3" [label]="'Remarks'" [rows]="2" [control]="$any(form.controls['remarks'])"></app-textarea-form-field>
+    <app-input-form-field [class.invoice-due-date]="newInvoice" [label]="'Due Date'" [type]="'date'" [formControl]="$any(form.controls['due_date'])"></app-input-form-field>
+    <app-textarea-form-field [class.span-3]="!newInvoice" [class.invoice-remarks]="newInvoice" [label]="'Remarks'" [rows]="2" [control]="$any(form.controls['remarks'])"></app-textarea-form-field>
+    @if (invoiceEditor) {
+      <section class="span-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 mb-0">Invoice Items</h3>
+          <button *ngIf="!workOrderSelected" type="button" class="btn btn-sm btn-outline-secondary"
+            [disabled]="sourceLoading || optionsLoading || !form.get('customer_id')?.value" (click)="addItem()">Add Item</button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle invoice-edit-items">
+            <thead><tr><th>Product</th><th>Item / Service</th><th>Description</th><th>Quantity</th><th>Rate</th><th>Discount</th><th *ngIf="!newInvoice">Tax %</th><th>Amount</th><th></th></tr></thead>
+            <tbody>
+              <tr *ngFor="let item of items; let i = index">
+                <td>
+                  @if (workOrderSelected) {
+                    {{ item.product_id ? 'Product' : 'Service' }}
+                  } @else {
+                    <select class="form-select form-select-sm" aria-label="Product" [ngModel]="item.product_id"
+                      [ngModelOptions]="{standalone:true}" (ngModelChange)="selectProduct(item, $event)">
+                      <option [ngValue]="null">Custom service</option>
+                      <option *ngFor="let product of products" [ngValue]="product.product_id">
+                        {{ product.product_name }}{{ product.product_type === 'MATERIAL' ? ' · Stock ' + product.available_qty : '' }}
+                      </option>
+                    </select>
+                  }
+                </td>
+                <td><input class="form-control form-control-sm" aria-label="Item or service name" [(ngModel)]="item.item_name" [ngModelOptions]="{standalone:true}" [readonly]="workOrderSelected"></td>
+                <td><input class="form-control form-control-sm" aria-label="Description" [(ngModel)]="item.description" [ngModelOptions]="{standalone:true}" [readonly]="workOrderSelected"></td>
+                <td><input class="form-control form-control-sm" aria-label="Quantity" type="number" min="0.01" step="0.01" [(ngModel)]="item.qty" [ngModelOptions]="{standalone:true}" (ngModelChange)="updateAmounts()" [readonly]="workOrderSelected"></td>
+                <td><input class="form-control form-control-sm" aria-label="Rate" type="number" min="0" step="0.01" [(ngModel)]="item.selling_price" [ngModelOptions]="{standalone:true}" (ngModelChange)="updateAmounts()" [readonly]="workOrderSelected"></td>
+                <td><input class="form-control form-control-sm" aria-label="Line discount" type="number" min="0" step="0.01" [(ngModel)]="item.discount_amount" [ngModelOptions]="{standalone:true}" (ngModelChange)="updateAmounts()" [readonly]="workOrderSelected"></td>
+                <td *ngIf="!newInvoice"><input class="form-control form-control-sm" aria-label="Tax percent" type="number" min="0" max="100" step="0.01" [(ngModel)]="item.tax_percent" [ngModelOptions]="{standalone:true}" (ngModelChange)="updateAmounts()" [readonly]="workOrderSelected"></td>
+                <td>{{ money(itemAmount(item)) }}</td>
+                <td><button *ngIf="!workOrderSelected" type="button" class="btn btn-sm btn-outline-secondary" (click)="removeItem(i)">Remove</button></td>
+              </tr>
+              <tr *ngIf="!items.length"><td [attr.colspan]="newInvoice ? 8 : 9">{{ sourceLoading ? 'Loading invoice items…' : 'No invoice items.' }}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        @if (newInvoice) {
+          <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+            <label class="d-flex align-items-center gap-2">
+              <input type="checkbox" class="form-check-input" [ngModel]="taxApplicable"
+                [ngModelOptions]="{standalone:true}" (ngModelChange)="taxApplicable = $event; updateAmounts()">
+              Tax applicable
+            </label>
+            @if (taxApplicable) {
+              <label>Tax %
+                <input class="form-control form-control-sm" type="number" min="0.01" max="100" step="0.01"
+                  [ngModel]="taxPercent" [ngModelOptions]="{standalone:true}"
+                  (ngModelChange)="taxPercent = $event; updateAmounts()">
+              </label>
+              <span class="text-danger" *ngIf="invalidInvoiceTax">Enter a tax percentage above 0 and up to 100.</span>
+            }
+          </div>
+          <div class="invoice-summary" aria-live="polite">
+            <div><span>Item Total</span><strong>{{ money(form.get('total_amount')?.value) }}</strong></div>
+            <div><span>Tax</span><strong>{{ money(form.get('tax_amount')?.value) }}</strong></div>
+            <div><span>Net Total</span><strong>{{ money(amountAfterDiscount) }}</strong></div>
+          </div>
+        }
+        <p class="text-muted small mb-0" *ngIf="!workOrderSelected">Material stock is deducted when Sales Status is Completed.</p>
+      </section>
+    }
     <div class="form-actions span-3">
-      <button class="btn-no" type="button" (click)="reset()">Clear</button>
-      <button class="btn-yes" type="submit" [disabled]="form.invalid">{{ selectedId ? 'Update' : 'Save' }}</button>
+      <button *ngIf="invoiceEditor" class="btn-no" type="button" (click)="backToSales()">Back to Sales</button>
+      <button *ngIf="!invoiceEditor" class="btn-no" type="button" (click)="reset()">Clear</button>
+      <button *ngIf="newInvoice" class="btn btn-outline-secondary" type="button" (click)="previewDraft()"
+        [disabled]="form.invalid || invalidInvoiceTax || sourceLoading || sourceError || !items.length">Preview Invoice</button>
+      <button class="btn-yes" type="submit" [disabled]="form.invalid || invalidInvoiceTax || saving || editorLoading || sourceLoading || sourceError || optionsError || optionsLoading">{{ selectedId ? 'Update' : 'Save' }}</button>
     </div>
   </form>
 </div>
 
-<app-ag-grid-list *ngIf="!customerInvoiceId" title="Sales List" [showAddButton]="false" [rowData]="rows" [columnDefs]="colDefs"></app-ag-grid-list>
+<section class="form-section mt-3" *ngIf="invoiceEditor && source">
+  <h2>Linked Invoices</h2>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle">
+      <thead><tr><th>Invoice No.</th><th>Date</th><th>Net</th><th>Balance</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let invoice of linkedInvoices">
+          <td><button type="button" class="btn btn-link p-0" (click)="preview(invoice)">{{ invoice.invoice_no }}</button></td>
+          <td>{{ displayDate(invoice.invoice_date) }}</td><td>{{ money(invoice.net_amount) }}</td>
+          <td>{{ money(invoice.balance_amount) }}</td><td>{{ invoice.sales_status }}</td>
+        </tr>
+        <tr *ngIf="!linkedInvoices.length"><td colspan="5">{{ sourceLoading ? 'Loading invoices…' : 'No linked invoices.' }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<app-ag-grid-list *ngIf="!invoiceEditor && !customerInvoiceId" title="Sales List" addButtonLabel="Create Invoice"
+  (add)="createInvoice()" [rowData]="rows" [columnDefs]="colDefs"></app-ag-grid-list>
 
 <ng-template #invoicePreviewDialog>
   <div class="invoice-preview" *ngIf="previewInvoice">

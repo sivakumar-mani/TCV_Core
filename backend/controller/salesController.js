@@ -1,5 +1,6 @@
 const connection = require('../connection');
 const { ensureSalesTable } = require('../utils/businessModuleSchema');
+const { saveInvoice, syncInvoiceStock } = require('./salesInvoiceEditor');
 
 const toNumber = (value, fallback = 0) => {
     const number = Number(value);
@@ -174,13 +175,18 @@ const updateSale = async (req, res) => {
 };
 
 const deleteSale = async (req, res) => {
+    const conn = connection.promise();
     try {
-        const conn = connection.promise();
         await ensureSalesTable(conn);
         if (!req.body.sales_id) return res.status(400).json({ success: false, message: 'sales_id is required' });
+        await conn.beginTransaction();
+        const [[invoice]] = await conn.query('SELECT sales_id, invoice_no, work_order_id FROM sales_master WHERE sales_id = ? FOR UPDATE', [req.body.sales_id]);
+        if (invoice && !invoice.work_order_id) await syncInvoiceStock(conn, invoice);
         await conn.query('DELETE FROM sales_master WHERE sales_id = ?', [req.body.sales_id]);
+        await conn.commit();
         return res.json({ success: true, message: 'Sale deleted successfully' });
     } catch (error) {
+        await conn.rollback();
         return res.status(500).json({ success: false, message: 'Server error', error: error.message });
     }
 };
@@ -190,5 +196,6 @@ module.exports = {
     getSaleById,
     addSale,
     updateSale,
+    saveEditedInvoice: (req, res) => saveInvoice(req, res, createInvoiceNo),
     deleteSale
 };

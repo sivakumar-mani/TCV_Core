@@ -34,6 +34,9 @@
 
         <app-select-form-field [label]="'Customer Type'" [labelClass]="'form-label'" [selectClass]="'form-control'"
           [options]="customerTypeOptions" [formControl]="$any(customerForm.controls['customer_type'])"></app-select-form-field>
+        <app-select-form-field *ngIf="customerForm.get('billing_service_type')?.value"
+          [label]="'Billing Service'" [labelClass]="'form-label'" [selectClass]="'form-control'"
+          [options]="billingServiceOptions" [formControl]="$any(customerForm.controls['billing_service_type'])"></app-select-form-field>
 
         <app-select-form-field [label]="'Status'" [labelClass]="'form-label'" [selectClass]="'form-control'"
           [options]="statusList" [formControl]="$any(customerForm.controls['status'])"></app-select-form-field>

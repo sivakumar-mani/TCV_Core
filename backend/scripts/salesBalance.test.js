@@ -12,6 +12,7 @@ async function save(method, overrides = {}) {
         require: name => {
             if (name === '../connection') return { promise: () => db };
             if (name === '../utils/businessModuleSchema') return { ensureSalesTable: async () => {} };
+            if (name === './salesInvoiceEditor') return {};
             throw new Error(name);
         }
     };

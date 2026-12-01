@@ -1,9 +1,17 @@
 .module-form { display: grid; grid-template-columns: repeat(3, minmax(180px, 1fr)); gap: 14px; }
+.invoice-editor-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.invoice-editor-form .span-3 { grid-column: 1 / -1; }
 label { display: grid; gap: 5px; }
 span { font-size: 0.82rem; font-weight: 500; }
 .span-3 { grid-column: span 3; }
+.invoice-due-date { grid-column: 1; }
+.invoice-remarks { grid-column: span 3; }
 .form-actions { display: flex; justify-content: flex-end; gap: 10px; }
-@media (max-width: 768px) { .module-form { grid-template-columns: 1fr; } .span-3 { grid-column: span 1; } }
+.invoice-edit-items { min-width: 900px; }
+.invoice-edit-items td:nth-child(-n + 3) { min-width: 140px; }
+.invoice-edit-items td:nth-child(n + 4):nth-child(-n + 7) { min-width: 95px; }
+@media (max-width: 1000px) { .invoice-editor-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .invoice-remarks { grid-column: span 1; } }
+@media (max-width: 768px) { .module-form { grid-template-columns: 1fr; } .span-3, .invoice-remarks { grid-column: span 1; } }
 
 .invoice-preview { font-size: 0.82rem; padding: 1rem; }
 .invoice-preview-header { align-items: center; border-bottom: 1px solid #dee2e6; display: flex; justify-content: space-between; padding-bottom: 0.75rem; }

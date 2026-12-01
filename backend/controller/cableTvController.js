@@ -2137,8 +2137,8 @@ const getPendingSubscriptions = async (req, res) => {
       'GREATEST(COALESCE(sub.balance_amount, sub.amount - sub.paid_amount), 0) > 0'
     ];
     filters.push(req.query.disconnected === 'true'
-      ? "c.status = 'DISCONNECTED'"
-      : "COALESCE(c.status, '') <> 'DISCONNECTED'");
+      ? "c.status IN ('DISCONNECTED', 'RETRIEVED')"
+      : "COALESCE(c.status, '') NOT IN ('DISCONNECTED', 'RETRIEVED')");
     const values = [];
     if (customerNo) {
       filters.push('CAST(c.customer_code AS CHAR) LIKE ?');

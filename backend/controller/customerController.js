@@ -55,6 +55,9 @@ const validateCustomer = (payload) => {
     if (payload.customer_type && !customerTypes.includes(payload.customer_type)) {
         errors.push('Invalid customer type');
     }
+    if (payload.billing_service_type && !['CCTV', 'SOLAR'].includes(payload.billing_service_type)) {
+        errors.push('Invalid billing service type');
+    }
 
     if (toNumber(payload.credit_limit) < 0) errors.push('Credit limit cannot be negative');
 
@@ -68,7 +71,7 @@ const getCustomers = async (req, res) => {
             `SELECT c.customer_id, c.salutation, c.customer_name,
                     TRIM(CONCAT(COALESCE(c.salutation, ''), ' ', c.customer_name)) AS display_customer_name,
                     c.contact_person, c.phone, c.alternate_phone,
-                    c.email, c.gst_no, c.customer_type, c.marketing_employee_id,
+                    c.email, c.gst_no, c.customer_type, c.billing_service_type, c.marketing_employee_id,
                     CONCAT_WS(' ', e.first_name, e.last_name) AS marketing_employee_name,
                     c.referral_details, c.address, c.city_district, c.state, c.pincode,
                     c.credit_limit, c.opening_balance, c.outstanding_balance, c.is_active,
@@ -113,7 +116,7 @@ const getCustomerById = async (req, res) => {
             `SELECT customer_id, salutation, customer_name,
                     TRIM(CONCAT(COALESCE(salutation, ''), ' ', customer_name)) AS display_customer_name,
                     contact_person, phone, alternate_phone,
-                    email, gst_no, customer_type, marketing_employee_id,
+                    email, gst_no, customer_type, billing_service_type, billing_source_id, marketing_employee_id,
                     referral_details, address, city_district, state, pincode,
                     credit_limit, opening_balance, outstanding_balance, is_active,
                     is_active AS status, approval_status, created_at, updated_at
@@ -158,6 +161,7 @@ const addCustomer = async (req, res) => {
                 email,
                 gst_no,
                 customer_type,
+                billing_service_type,
                 marketing_employee_id,
                 referral_details,
                 address,
@@ -172,7 +176,7 @@ const addCustomer = async (req, res) => {
                 created_by_user_id,
                 approved_by_user_id,
                 approved_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `;
 
         const values = [
@@ -184,6 +188,7 @@ const addCustomer = async (req, res) => {
             payload.email || null,
             payload.gst_no || null,
             payload.customer_type || 'RETAIL',
+            payload.billing_service_type || 'CCTV',
             payload.marketing_employee_id || null,
             payload.referral_details || null,
             payload.address,
@@ -258,6 +263,7 @@ const updateCustomer = async (req, res) => {
                 email = ?,
                 gst_no = ?,
                 customer_type = ?,
+                billing_service_type = CASE WHEN billing_source_id IS NULL THEN COALESCE(?, billing_service_type) ELSE billing_service_type END,
                 marketing_employee_id = ?,
                 referral_details = ?,
                 address = ?,
@@ -281,6 +287,7 @@ const updateCustomer = async (req, res) => {
             payload.email || null,
             payload.gst_no || null,
             payload.customer_type || 'RETAIL',
+            payload.billing_service_type || null,
             payload.marketing_employee_id || null,
             payload.referral_details || null,
             payload.address,

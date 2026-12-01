@@ -56,6 +56,7 @@ export class CableTvComplaints {
     CATV: [
       'New Connection Enquiry',
       '100 - Poor Signal',
+      'Picture Not Clear',
       '400/404 - Subscription',
       'STB Fault',
       'Accessories Required',
