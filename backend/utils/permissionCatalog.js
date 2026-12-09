@@ -1,4 +1,5 @@
 const permissionCatalog = [
+  ['Fiber Plans', 'FIBER_ROUTES', 'Fiber Route', '/fiber-plans/routes'],
   ['Employee Tracking', 'EMPLOYEE_TRACKER', 'My Mobile Tracker', '/tracker'],
   ['Employee Tracking', 'EMPLOYEE_TRACKER_ADMIN', 'Live Employee Tracking', '/tracker-admin'],
   ['General', 'DASHBOARD', 'Dashboard', '/dashboard'],

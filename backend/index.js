@@ -85,6 +85,7 @@ app.use('/api/cable-tv', cableTvRoute);
 app.use('/api/transactions', transactionRoute);
 app.use('/api/internet', internetCustomerRoute);
 app.use('/api/dashboard', dashboardRoute);
+app.use(['/api/fiber-routes', '/api/v1/fiber-routes'], require('./routes/fiberRouteRouter'));
 app.use('/api/v1/employee-attendance', employeeAttendanceRoute);
 app.use('/api/v1/customer-payments', customerPaymentRoute);
 app.use('/api/v1/supplier-payments', supplierPaymentRoute);

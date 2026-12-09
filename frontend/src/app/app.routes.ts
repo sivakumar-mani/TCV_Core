@@ -15,6 +15,12 @@ export const routes: Routes = [
         path:'',
         loadComponent: () => import('./layout/layout').then(n =>n.Layout),
        children:[
+        { path: 'fiber-plans/routes', pathMatch: 'full', redirectTo: 'fiber-plans/routes/1' },
+        {
+            path: 'fiber-plans/routes/:route',
+            loadComponent: () => import('./fiber-plans/fiber-route').then(m => m.FiberRoute),
+            canActivate: [RouteGuard]
+        },
         {
             path: 'tracker',
             loadComponent: () => import('./tracker/tracker').then(m => m.Tracker),
