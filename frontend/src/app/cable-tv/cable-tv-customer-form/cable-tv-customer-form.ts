@@ -214,6 +214,9 @@ export class CableTvCustomerForm {
       this.form.patchValue({ street_id: null }, { emitEvent: false });
     });
 
+    if (!this.isEditMode) {
+      this.form.get('customer_type')?.valueChanges.subscribe(() => this.calculateSubscriptionTotals());
+    }
     this.form.get('stb.stb_master_id')?.valueChanges.subscribe((stbMasterId: number) => this.selectStbMaster(stbMasterId));
     this.form.get('installed_by_employee_id')?.valueChanges.subscribe(() => {
       this.form.get('stb')?.patchValue({
@@ -755,13 +758,14 @@ export class CableTvCustomerForm {
       ? Number(this.form.get('subscription.no_of_months')?.value) || 1
       : type === 'YEAR'
         ? Number(this.form.get('subscription.no_of_years')?.value) || 1
-        : this.inclusiveDays(startDate, endDate);
+        : this.isEditMode ? this.inclusiveDays(startDate, endDate) : this.subscriptionBillingDays(startDate);
     const packagePrice = Number(row.get('package_price')?.value) || 0;
-    const amount = type === 'MONTH'
-      ? Number((packagePrice * periodCount).toFixed(2))
+    const calculatedAmount = type === 'MONTH'
+      ? packagePrice * periodCount
       : type === 'YEAR'
-        ? Number((packagePrice * 12 * periodCount).toFixed(2))
-        : Number(((packagePrice / daysInMonth) * periodCount).toFixed(2));
+        ? packagePrice * 12 * periodCount
+        : (packagePrice / daysInMonth) * periodCount;
+    const amount = this.isEditMode ? Number(calculatedAmount.toFixed(2)) : Math.round(calculatedAmount);
     const paidAmount = 0;
 
     row.patchValue({
@@ -781,7 +785,7 @@ export class CableTvCustomerForm {
   }
 
   calculateSubscriptionTotals() {
-    const totalAmount = Math.round(this.packages.controls.reduce((sum, row) => sum + (Number(row.get('amount')?.value) || 0), 0));
+    const totalAmount = this.packageSubscriptionAmount();
     const totalPaid = Math.round(this.packages.controls.reduce((sum, row) => sum + (Number(row.get('paid_amount')?.value) || 0), 0));
     const starts = this.packages.controls.map((row) => row.get('start_date')?.value).filter(Boolean).sort();
     const ends = this.packages.controls.map((row) => row.get('end_date')?.value).filter(Boolean).sort();
@@ -798,10 +802,19 @@ export class CableTvCustomerForm {
     this.calculateAccountTotals();
   }
 
+  private packageSubscriptionAmount() {
+    const customerType = this.form.get('customer_type')?.value;
+    if (!this.isEditMode && ['FREE', 'LEASE_LINE'].includes(customerType)) return 0;
+    const amount = this.packages.controls
+      .filter((row) => this.isEditMode || row.get('package_id')?.value)
+      .reduce((sum, row) => sum + (Number(row.get('amount')?.value) || 0), 0);
+    return Math.round(amount);
+  }
+
   calculateAccountTotals() {
     if (!this.form) return;
     const materialCost = this.materials.controls.reduce((sum, row) => sum + (Number(row.get('amount')?.value) || 0), 0);
-    const subscriptionAmount = Math.round(this.packages.controls.reduce((sum, row) => sum + (Number(row.get('amount')?.value) || 0), 0));
+    const subscriptionAmount = this.packageSubscriptionAmount();
     const stbAmount = Number(this.account.get('stb_amount')?.value ?? this.form.get('stb.stb_amount')?.value) || 0;
     const stbDiscount = Number(this.form.get('stb.stb_discount')?.value) || 0;
     const connectionAmount = Number(this.form.get('connection.connection_charge')?.value) || 0;
@@ -939,6 +952,7 @@ export class CableTvCustomerForm {
 
   subscriptionDayCount() {
     const startDate = this.form?.get('subscription.start_date')?.value || this.today();
+    if (!this.isEditMode) return this.subscriptionBillingDays(startDate);
     const expiryDate = this.form?.get('subscription.expiry_date')?.value || this.subscriptionExpiryDate(startDate);
     return this.inclusiveDays(startDate, expiryDate);
   }

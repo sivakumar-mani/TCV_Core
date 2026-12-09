@@ -45,3 +45,45 @@ test('single-package and multiple-period subscriptions still calculate correctly
 test('payment validation still rejects overpayment',async()=>{
  const {res,inserted,calls}=await add(344,{paid_amount:345});assert.equal(res.code,400);assert.equal(inserted,undefined);assert.ok(calls.includes('rollback'));
 });
+
+test('new CATV accounts use persisted subscription charges for the subtotal and balance', async () => {
+  const block = controller.slice(controller.indexOf('    const packageRowsPayload ='), controller.indexOf('    await db.commit();', controller.indexOf('    const packageRowsPayload =')));
+  const save = vm.runInNewContext(`async ({ db, payload, customerType }) => {
+    const approvalGroupId = 1, cableCustomerId = 9528, employeeId = 1;
+    const approvalStatus = 'APPROVED', createdBy = 1, issuedStbAmount = 500;
+    ${controller.slice(controller.indexOf('const money ='), controller.indexOf('const customerStatusForStbStatus ='))}
+    ${block}
+  }`);
+  const firstPackage = {package_id: 1, package_price: 300, start_date: '2026-12-04', amount: 271};
+  for (const [customerType, packages, expected, billedDays] of [
+    ['REGULAR', [firstPackage], 300, 31],
+    ['REGULAR', [{ ...firstPackage, start_date: '2026-12-09', number_of_days_or_months: 23 }], 242, 25],
+    ['REGULAR', [{ ...firstPackage, start_date: '2026-12-11' }], 194, 20],
+    ['REGULAR', [{ ...firstPackage, start_date: '2026-12-26' }], 48, 5],
+    ['REGULAR', [firstPackage, { ...firstPackage, package_id: 2, package_price: 12.34 }, { amount: 99 }], 312, 31],
+    ['FREE', [firstPackage], 0],
+    ['LEASE_LINE', [firstPackage], 0],
+  ]) {
+    const subscriptions = [];
+    let account;
+    const db = {query: async (sql, params) => {
+      if (sql.startsWith('SELECT')) return [[{price: 300}]];
+      if (sql.includes('INSERT INTO cable_customer_packages')) return [{insertId: 7}];
+      const fields = sql.match(/\(([^)]+)\)/)[1].split(',').map((field) => field.trim());
+      const row = Object.fromEntries(fields.map((field, index) => [field, params[index]]));
+      if (sql.includes('INSERT INTO cable_subscriptions')) subscriptions.push(row);
+      else account = row;
+      return [{insertId: 1}];
+    }};
+    await save({db, customerType, payload: {packages, stb: {stb_discount: 300},
+      connection: {connection_charge: 450, labour_service_charge: 100}, account: {sub_total: 1221}}});
+    assert.equal(subscriptions.reduce((sum, row) => sum + row.amount, 0), expected);
+    assert.deepEqual(subscriptions.map((row) => row.number_of_days_or_months), subscriptions.map(() => billedDays));
+    assert.equal(account.subscription_amount, expected);
+    assert.equal(account.sub_total, 950 + expected);
+    assert.equal(account.grand_total, 650 + expected);
+    assert.equal(account.balance_amount, account.grand_total);
+    assert.equal(account.labor_amount, 100);
+    assert.equal(account.office_received_amount, 0);
+  }
+});

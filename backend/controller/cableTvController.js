@@ -3667,6 +3667,7 @@ const addCableCustomer = async (req, res) => {
         ? [payload.package]
         : [];
 
+    let subscriptionTotal = 0;
     for (const packageItem of packageRowsPayload.filter((item) => item.package_id)) {
       const [packageRows] = await db.query('SELECT price FROM cable_package_master WHERE package_id = ?', [packageItem.package_id]);
       const packagePrice = money(packageItem.package_price ?? packageRows[0]?.price);
@@ -3680,13 +3681,13 @@ const addCableCustomer = async (req, res) => {
       const periodCount = billingBasis === 'DAY'
         ? subscriptionBillingDays(startDate)
         : money(packageItem.number_of_days_or_months || inclusiveDays(startDate, endDate));
-      const amount = money(
+      const amount = Math.round(money(
         billingBasis === 'YEAR'
           ? packagePrice * 12 * periodCount
           : billingBasis === 'MONTH'
             ? packagePrice * periodCount
             : (packagePrice / monthDays) * periodCount
-      );
+      ));
       const paymentStatus = 'PENDING';
       const paidAmount = 0;
       const balanceAmount = amount;
@@ -3721,21 +3722,21 @@ const addCableCustomer = async (req, res) => {
           approvalStatus, nullable(payload.subscription?.remarks), createdBy
         ]
       );
+      subscriptionTotal += billableAmount;
     }
 
     const accountPayload = payload.account || {};
     const materialCost = Array.isArray(payload.materials)
       ? payload.materials.reduce((sum, item) => sum + money(item.amount), 0)
       : money(accountPayload.material_cost);
-    const subscriptionAmount = ['FREE','LEASE_LINE'].includes(customerType) ? 0
-      : Math.round(packageRowsPayload.reduce((sum, item) => sum + money(item.amount), 0));
+    const subscriptionAmount = subscriptionTotal;
     const accountStbAmount = issuedStbAmount || money(accountPayload.stb_amount ?? payload.stb?.stb_amount);
     const connectionAmount = money(payload.connection?.connection_charge ?? accountPayload.connection_amount);
     const laborAmount = money(payload.connection?.labour_service_charge ?? accountPayload.labor_amount);
     const materialDiscount = money(accountPayload.material_discount);
     const overallDiscount = money(accountPayload.overall_discount);
     const discount = money(payload.stb?.stb_discount) + money(payload.connection?.connection_discount) + materialDiscount + overallDiscount;
-    const subTotal = money(accountPayload.sub_total || (accountStbAmount + connectionAmount + materialCost + subscriptionAmount));
+    const subTotal = Number((accountStbAmount + connectionAmount + materialCost + subscriptionAmount).toFixed(2));
     // Derive the pending amount on the server so material discount is always deducted.
     const normalizedGrandTotal = Math.max(money(subTotal - discount), 0);
     const customerPaidAmount = money(accountPayload.customer_paid_amount);
