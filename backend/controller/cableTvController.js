@@ -2508,7 +2508,8 @@ const getCableCustomerListReport = async (req, res) => {
     const values = [];
     const networkId = intOrNull(req.query.network_id);
     const areaId = intOrNull(req.query.area_id);
-    const streetId = intOrNull(req.query.street_id);
+    const streetIds = [...new Set(String(req.query.street_ids || req.query.street_id || '').split(',')
+      .map(Number).filter(id => Number.isSafeInteger(id) && id > 0))];
     const status = String(req.query.status || '').trim().toUpperCase();
     const allowedStatuses = ['ACTIVE', 'INACTIVE', 'DISCONNECTED', 'SHIFTED', 'TRANSFERRED', 'RETRIEVED', 'FAULT', 'UPGRADE', 'FREE', 'LEASE_LINE'];
     if (status && !allowedStatuses.includes(status)) {
@@ -2516,7 +2517,10 @@ const getCableCustomerListReport = async (req, res) => {
     }
     if (networkId) { filters.push('c.network_id = ?'); values.push(networkId); }
     if (areaId) { filters.push('c.area_id = ?'); values.push(areaId); }
-    if (streetId) { filters.push('c.street_id = ?'); values.push(streetId); }
+    if (streetIds.length) {
+      filters.push(`c.street_id IN (${streetIds.map(() => '?').join(', ')})`);
+      values.push(...streetIds);
+    }
     if (status) { filters.push('UPPER(c.status) = ?'); values.push(status); }
 
     const [rows] = await db.query(
@@ -2538,7 +2542,7 @@ const getCableCustomerListReport = async (req, res) => {
       values
     );
     return res.json({
-      filters: { network_id: networkId, area_id: areaId, street_id: streetId, status: status || null },
+      filters: { network_id: networkId, area_id: areaId, street_id: streetIds.length === 1 ? streetIds[0] : null, street_ids: streetIds, status: status || null },
       total_records: rows.length,
       rows
     });
