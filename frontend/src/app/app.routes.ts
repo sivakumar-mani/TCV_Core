@@ -1,6 +1,9 @@
 import { Routes } from '@angular/router';
 import { RouteGuard } from './services/route-guard';
 
+const loadLongTermPrepaid = () =>
+    import('./administration/long-term-prepaid/long-term-prepaid').then(m => m.LongTermPrepaid);
+
 export const routes: Routes = [
     {
         path:'',
@@ -170,6 +173,18 @@ export const routes: Routes = [
             loadComponent: ()=> import('./administration/cable-tv-subscription-report/cable-tv-subscription-report').then(n => n.CableTvSubscriptionReport),
             canActivate:[RouteGuard],
             data:{ expectedRole:['admin','user'] }
+         },
+         {
+            path:'catv-long-term-prepaid',
+            loadComponent: loadLongTermPrepaid,
+            canActivate:[RouteGuard],
+            data:{ expectedRole:['admin','user'], service:'CATV' }
+         },
+         {
+            path:'net-long-term-prepaid',
+            loadComponent: loadLongTermPrepaid,
+            canActivate:[RouteGuard],
+            data:{ expectedRole:['admin','user'], service:'Net' }
          },
          {
             path:'catv-customer-package-report',

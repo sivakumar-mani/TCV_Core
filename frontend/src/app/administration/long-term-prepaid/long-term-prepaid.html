@@ -1,0 +1,49 @@
+﻿<div class="report-page">
+  <header>
+    <h1>{{ service }} Long-Term Prepaid Customers</h1>
+    <p>Fully paid subscriptions for two months or longer and expiring after this month. Earliest expiry first.</p>
+  </header>
+  <section class="filter-card">
+    <label>Network
+      <select [(ngModel)]="network" (change)="filter()">
+        <option value="">All Networks</option>
+        <option *ngFor="let n of networks" [value]="n">{{ n }}</option>
+      </select>
+    </label>
+    <label>Customer
+      <input type="search" placeholder="Customer number or name" [(ngModel)]="search" (input)="filter()">
+    </label>
+    <div class="filter-actions">
+      <button class="secondary" (click)="network = ''; search = ''; filter()">Clear</button>
+      <button class="primary" (click)="load()" [disabled]="loading">Refresh</button>
+    </div>
+  </section>
+  <p *ngIf="loading" role="status">Loading subscriptions...</p>
+  <p *ngIf="error" role="alert">{{ error }}</p>
+  <section class="report-card" *ngIf="!loading && !error">
+    <div class="report-toolbar">
+      <strong>{{ filtered.length }} subscriptions</strong>
+      <button class="icon-action excel" (click)="exportExcel()" [disabled]="!filtered.length">Export Excel</button>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th *ngFor="let h of headers">{{ h }}</th></tr></thead>
+        <tbody>
+          <tr *ngFor="let p of filtered | slice:(page-1)*size:page*size; let i = index">
+            <td>{{ (page-1)*size+i+1 }}</td><td>{{ p.customer }}</td><td>{{ p.name }}</td><td>{{ p.network }}</td>
+            <td>{{ date(p.collected) }}</td><td>{{ date(p.start) }}</td><td><strong>{{ date(p.expiry) }}</strong></td>
+            <td>{{ p.days }}</td><td class="number">{{ p.paid | number:'1.2-2' }}</td>
+          </tr>
+          <tr *ngIf="!filtered.length"><td class="empty" [attr.colspan]="headers.length">No matching prepaid subscriptions.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="pagination" *ngIf="filtered.length > size">
+      <div class="page-buttons">
+        <button (click)="page = page-1" [disabled]="page === 1">Previous</button>
+        Page {{ page }}
+        <button (click)="page = page+1" [disabled]="page*size >= filtered.length">Next</button>
+      </div>
+    </div>
+  </section>
+</div>

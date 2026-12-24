@@ -1,0 +1,8 @@
+﻿header p { color: #475467; }
+table { min-width: 970px; }
+td strong { color: #075f55; }
+[role=alert] { color: #a92525; }
+input, select { box-sizing: border-box; }
+@media (min-width: 1051px) {
+  .filter-card { grid-template-columns: 1fr 2fr auto; }
+}

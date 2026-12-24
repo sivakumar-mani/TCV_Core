@@ -2400,12 +2400,21 @@ const getCableSubscriptionReport = async (req, res) => {
       return res.status(400).json({ message: 'To Date cannot be before From Date' });
     }
 
+    const prepaid = req.query.report === 'long_term_prepaid';
     const filters = [
       "sub.approval_status IN ('PENDING','APPROVED')",
-      'DATE(COALESCE(sub.collect_date, sub.created_at)) BETWEEN ? AND ?',
-      "(COALESCE(sub.paid_amount, 0) > 0 OR UPPER(COALESCE(sub.payment_status, '')) = 'PAID')"
+      ...(prepaid ? [
+        "sub.payment_status = 'PAID'",
+        'COALESCE(sub.balance_amount, 0) = 0',
+        'sub.expiry_date > LAST_DAY(CURDATE())',
+        'COALESCE(NULLIF(sub.paid_amount, 0), sub.amount) > 0',
+        "(sub.billing_basis = 'YEAR' OR (sub.billing_basis = 'MONTH' AND (sub.received_count >= 2 OR (sub.number_of_days_or_months >= 2 AND DATEDIFF(sub.expiry_date, sub.start_date) >= 31))))"
+      ] : [
+        'DATE(COALESCE(sub.collect_date, sub.created_at)) BETWEEN ? AND ?',
+        "(COALESCE(sub.paid_amount, 0) > 0 OR UPPER(COALESCE(sub.payment_status, '')) = 'PAID')"
+      ])
     ];
-    const values = [startDate, endDate];
+    const values = prepaid ? [] : [startDate, endDate];
     const networkId = intOrNull(req.query.network_id);
     if (networkId) {
       filters.push('c.network_id = ?');
