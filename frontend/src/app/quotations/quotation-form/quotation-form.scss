@@ -319,6 +319,7 @@
   // margin-bottom: 2.2rem;
   overflow: hidden;
   table-layout: fixed;
+  min-width: 740px;
   width: 100%;
 }
 
@@ -327,15 +328,24 @@
 }
 
 .quote-qty-col {
-  width: 96px;
+  width: 84px;
 }
 
 .quote-rate-col {
-  width: 96px;
+  width: 80px;
+}
+
+.quote-discount-col {
+  width: 134px;
 }
 
 .quote-amount-col {
-  width: 102px;
+  width: 96px;
+}
+
+.quote-preview-table :is(th, td):not(:first-child) {
+  padding-inline: 4px;
+  font-size: 0.875rem;
 }
 
 .quote-item-heading,
@@ -463,6 +473,11 @@
 
 .quote-preview-table tbody tr:nth-child(even) td {
   background: #f1f1f1;
+}
+
+.quote-preview-table tbody tr.quote-item-totals td {
+  background: #d4d4d4;
+  font-weight: 600;
 }
 
 .quote-preview-table tbody tr:last-child td {

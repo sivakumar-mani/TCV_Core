@@ -120,6 +120,7 @@
               <th>Item Name</th>
               <th class="text-end">Qty</th>
               <th class="text-end">Price</th>
+              <th class="text-end">Actual Cost</th>
               <th class="text-end">Discount %</th>
               <th class="text-end">Item Tax %</th>
               <th class="text-end">Amount</th>
@@ -168,6 +169,7 @@
               <td><input class="form-control" type="text" formControlName="item_name"></td>
               <td><input class="form-control text-end" type="number" min="0.01" step="0.01" formControlName="qty"></td>
               <td><input class="form-control text-end" type="number" min="0" step="0.01" formControlName="selling_price"></td>
+              <td class="text-end total-cell">{{ money(lineGross(i)) }}</td>
               <td><input class="form-control text-end" type="number" min="0" step="0.01" formControlName="discount_percent"></td>
               <td><input class="form-control text-end" type="number" min="0" step="0.01" formControlName="tax_percent"></td>
               <td class="text-end total-cell">{{ money(lineTotal(i)) }}</td>
@@ -247,11 +249,14 @@
       <div><span>Status</span><strong>{{ quotation.quotation_status }}</strong></div>
     </div> -->
 
+    <div class="table-responsive">
     <table class="quote-preview-table">
       <colgroup>
         <col class="quote-description-col">
         <col class="quote-qty-col">
         <col class="quote-rate-col">
+        <col class="quote-amount-col">
+        <col class="quote-discount-col">
         <col class="quote-amount-col">
       </colgroup>
       <thead>
@@ -259,6 +264,8 @@
           <th><span class="quote-item-heading">Item #</span><span class="quote-description-heading">Description</span></th>
           <th class="text-end quote-number-cell">Qty</th>
           <th class="text-end quote-number-cell">Rate</th>
+          <th class="text-end">Cost</th>
+          <th class="text-center">Discount</th>
           <th class="text-end quote-number-cell">Amount</th>
         </tr>
       </thead>
@@ -271,10 +278,20 @@
           </td>
           <td class="text-end quote-number-cell">{{ item.qty }} {{ item.unit || 'PCS' }}</td>
           <td class="text-end quote-number-cell">{{ quoteNumber(item.selling_price, 2) }}</td>
+          <td class="text-end quote-number-cell"><span class="quote-money-cell"><span class="quote-currency">₹</span><span>{{ quoteNumber(itemCost(item)) }}</span></span></td>
+          <td class="text-end quote-number-cell">
+            <span *ngIf="toNumber(item.discount_amount) > 0">{{ itemDiscountPercent(item) }}% - {{ quoteMoney(item.discount_amount) }}</span>
+          </td>
           <td class="text-end quote-number-cell"><span class="quote-money-cell"><span class="quote-currency">₹</span><span>{{ quoteNumber(item.amount, 2) }}</span></span></td>
         </tr>
-        <tr class="bottom-info"> 
-          <td colspan="4">
+        <tr *ngIf="itemTotals(quotation) as totals" class="quote-item-totals">
+          <th scope="row" colspan="3">Item Totals</th>
+          <td class="text-end quote-number-cell">{{ quoteMoney(totals.cost) }}</td>
+          <td class="text-end quote-number-cell">{{ totals.discount ? quoteMoney(totals.discount) : '' }}</td>
+          <td class="text-end quote-number-cell">{{ quoteMoney(totals.amount) }}</td>
+        </tr>
+        <tr class="bottom-info">
+          <td colspan="6">
             <div class="quote-bottom-summary">
               <div class="quote-terms">
                 <h3>Terms and Conditions</h3>
@@ -301,7 +318,7 @@
               </div>
               <div class="quote-total-panel">
                 <div><span>Sub Total</span><strong class="quote-money-cell"><span class="quote-currency">₹</span><span>{{ quoteNumber(previewSubtotal(), 2) }}</span></strong></div>
-                <div><span>Discount</span><strong class="quote-money-cell"><span class="quote-currency quote-negative-currency">- ₹</span><span>{{ quoteNumber(previewDiscount(), 2) }}</span></strong></div>
+                <div *ngFor="let discount of discountRows(quotation)"><span>{{ discount.label }}</span><strong class="quote-money-cell"><span class="quote-currency quote-negative-currency">- ₹</span><span>{{ quoteNumber(discount.amount) }}</span></strong></div>
                 <div *ngIf="toNumber(quotation.tax_amount)"><span>Tax</span><strong class="quote-money-cell"><span class="quote-currency">₹</span><span>{{ quoteNumber(quotation.tax_amount, 2) }}</span></strong></div>
                 <div class="quote-grand-total"><span>Total</span><strong class="quote-money-cell"><span class="quote-currency">₹</span><span>{{ quoteNumber(previewNetAmount(), 2) }}</span></strong></div>
                 <small>Invoice Total (in words)</small>
@@ -316,5 +333,6 @@
         </tr>
       </tbody>
     </table>
+    </div>
   </section>
 </div>

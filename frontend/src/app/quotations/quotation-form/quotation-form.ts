@@ -444,9 +444,13 @@ export class QuotationForm implements OnDestroy {
   }
 
   lineDiscount(index: number) {
-    const item = this.items.at(index).value;
-    const gross = this.lineGross(index);
-    return this.toNumber(item.discount_amount) || gross * this.toNumber(item.discount_percent) / 100;
+    const row = this.items.at(index);
+    const percent = this.toNumber(row.value.discount_percent);
+    // Saved percentage discounts also carry their previous calculated amount.
+    if (percent || row.get('discount_percent')?.dirty) {
+      return this.lineGross(index) * percent / 100;
+    }
+    return this.toNumber(row.value.discount_amount);
   }
 
   lineTax(index: number) {
@@ -614,14 +618,17 @@ export class QuotationForm implements OnDestroy {
     const pageWidth = pageRight - pageLeft;
     const tableTop = 614;
     const headerHeight = 24;
-    const rowHeight = 30;
     const visibleItems = (quotation.items || []).slice(0, 10);
     const itemRows = Math.max(visibleItems.length, 1);
+    const footerHeight = 20;
+    const rowHeight = itemRows === 10 ? 28 : 30;
     const tableBottom = tableTop - headerHeight - rowHeight * itemRows;
     const serialRight = 70;
-    const descriptionRight = 355;
-    const qtyRight = 405;
-    const rateRight = 475;
+    const descriptionRight = 270;
+    const qtyRight = 320;
+    const rateRight = 365;
+    const costRight = 420;
+    const discountAmountRight = 495;
     const amountRight = pageRight;
 
     this.pdfText(commands, pageLeft, 785, 22, 'TCV');
@@ -649,7 +656,8 @@ export class QuotationForm implements OnDestroy {
 
     this.pdfFillStrokeRect(commands, pageLeft, tableTop - headerHeight, pageWidth, headerHeight, 212, 212, 212);
     this.pdfRect(commands, pageLeft, tableBottom, pageWidth, tableTop - tableBottom);
-    [serialRight, descriptionRight, qtyRight, rateRight].forEach((x) => this.pdfLine(commands, x, tableBottom, x, tableTop));
+    [serialRight, descriptionRight, qtyRight, rateRight, costRight, discountAmountRight]
+      .forEach((x) => this.pdfLine(commands, x, tableBottom, x, tableTop));
     this.pdfLine(commands, pageLeft, tableTop - headerHeight, pageRight, tableTop - headerHeight);
     for (let y = tableTop - headerHeight - rowHeight; y >= tableBottom; y -= rowHeight) {
       this.pdfLine(commands, pageLeft, y, pageRight, y);
@@ -659,25 +667,46 @@ export class QuotationForm implements OnDestroy {
     this.pdfText(commands, serialRight + 8, tableTop - 16, 8, 'Description');
     this.pdfRightText(commands, qtyRight - 6, tableTop - 16, 8, 'Qty');
     this.pdfRightText(commands, rateRight - 6, tableTop - 16, 8, 'Rate');
+    this.pdfRightText(commands, costRight - 6, tableTop - 16, 8, 'Cost');
+    this.pdfText(commands, costRight + 21, tableTop - 16, 8, 'Discount');
     this.pdfRightText(commands, amountRight - 6, tableTop - 16, 8, 'Amount');
 
     visibleItems.forEach((item: any, index: number) => {
       const y = tableTop - headerHeight - rowHeight * index - 16;
       this.pdfText(commands, pageLeft + 10, y, 8, `${index + 1}`);
       const itemText = [item.item_name, item.description].filter(Boolean).join(' - ');
-      this.pdfWrapText(itemText, 54, 2).forEach((line, lineIndex) => {
+      this.pdfWrapText(itemText, 38, 2).forEach((line, lineIndex) => {
         this.pdfText(commands, serialRight + 8, y - lineIndex * 10, 8, line);
       });
-      this.pdfRightText(commands, qtyRight - 6, y, 8, `${this.decimal(item.qty)} ${item.unit || 'PCS'}`);
-      this.pdfRightText(commands, rateRight - 6, y, 8, this.quoteNumber(item.selling_price, 2));
-      this.pdfRightMoney(commands, amountRight - 6, y, 8, item.amount);
+      const numericSize = 7;
+      this.pdfRightText(commands, qtyRight - 4, y, numericSize, `${this.decimal(item.qty)} ${item.unit || 'PCS'}`);
+      this.pdfRightText(commands, rateRight - 4, y, numericSize, this.quoteNumber(item.selling_price, 2));
+      this.pdfRightMoney(commands, costRight - 4, y, numericSize, this.itemCost(item));
+      if (this.toNumber(item.discount_amount) > 0) {
+        const percent = String(this.itemDiscountPercent(item));
+        const symbolX = this.pdfRightMoney(commands, discountAmountRight - 4, y, numericSize, item.discount_amount);
+        // Helvetica widths for "% - " plus the digits and optional decimal point.
+        const prefixWidth = numericSize * (1.778 + percent.replace('.', '').length * 0.556 + (percent.includes('.') ? 0.278 : 0));
+        this.pdfText(commands, Number((symbolX - prefixWidth).toFixed(2)), y, numericSize, `${percent}% - `);
+      }
+      this.pdfRightMoney(commands, amountRight - 4, y, numericSize, item.amount);
     });
 
-    const summaryTop = tableBottom;
+    const summaryTop = tableBottom - footerHeight;
+    const totals = this.itemTotals(quotation);
+    const footerY = summaryTop + 7;
+    this.pdfFillStrokeRect(commands, pageLeft, summaryTop, pageWidth, footerHeight, 212, 212, 212);
+    [rateRight, costRight, discountAmountRight].forEach(x => this.pdfLine(commands, x, summaryTop, x, tableBottom));
+    this.pdfText(commands, serialRight + 8, footerY, 8, 'Item Totals');
+    this.pdfRightMoney(commands, costRight - 4, footerY, 7, totals.cost);
+    if (totals.discount) this.pdfRightMoney(commands, discountAmountRight - 4, footerY, 7, totals.discount);
+    this.pdfRightMoney(commands, amountRight - 4, footerY, 7, totals.amount);
+
     const summaryBottom = 125;
     const totalsLeft = 330;
     const totalsWidth = pageRight - totalsLeft;
-    const totalsRowHeight = 17;
+    const discounts = this.discountRows(quotation);
+    const totalsRowHeight = discounts.length > 1 ? 13 : 15;
 
     this.pdfRect(commands, pageLeft, summaryBottom, pageWidth, summaryTop - summaryBottom);
     this.pdfLine(commands, totalsLeft, summaryBottom, totalsLeft, summaryTop);
@@ -710,19 +739,20 @@ export class QuotationForm implements OnDestroy {
 
     [
       ['Sub Total', quotation.total_amount, false],
-      ['Discount', quotation.discount_amount, true],
+      ...discounts.map(row => [row.label, row.amount, true]),
       ['Tax', quotation.tax_amount, false],
       ['Total', quotation.net_amount, false]
-    ].forEach(([label, value], index) => {
+    ].forEach(([label, value, negative], index) => {
       const rowTop = summaryTop - totalsRowHeight * index;
       const rowBottom = rowTop - totalsRowHeight;
-      this.pdfFillStrokeRect(commands, totalsLeft, rowBottom, totalsWidth, totalsRowHeight, index === 3 ? 238 : 247, index === 3 ? 238 : 247, index === 3 ? 238 : 247);
+      const shade = label === 'Total' ? 238 : 247;
+      this.pdfFillStrokeRect(commands, totalsLeft, rowBottom, totalsWidth, totalsRowHeight, shade, shade, shade);
       this.pdfText(commands, totalsLeft + 8, rowBottom + 5, 9, String(label));
-      this.pdfRightMoney(commands, pageRight - 8, rowBottom + 5, 9, value as number | string, Boolean(index === 1));
+      this.pdfRightMoney(commands, pageRight - 8, rowBottom + 5, 9, value as number | string, Boolean(negative));
     });
 
-    this.pdfText(commands, totalsLeft + 8, summaryTop - 80, 8, 'Invoice Total (in words)');
-    this.pdfText(commands, totalsLeft + 8, summaryTop - 96, 8, this.amountInWords(quotation.net_amount).slice(0, 50));
+    this.pdfText(commands, totalsLeft + 8, summaryTop - 91, 8, 'Invoice Total (in words)');
+    this.pdfText(commands, totalsLeft + 8, summaryTop - 105, 8, this.amountInWords(quotation.net_amount).slice(0, 50));
     this.pdfLine(commands, totalsLeft + 115, summaryBottom + 35, pageRight - 20, summaryBottom + 35);
     this.pdfText(commands, totalsLeft + 125, summaryBottom + 20, 8, 'Authorized Signature');
 
@@ -792,6 +822,7 @@ export class QuotationForm implements OnDestroy {
     if (negative) this.pdfTextColor(commands, symbolX - symbolSize * 0.8, y + 0.4, symbolSize, '-', 0.47, 0.47, 0.47);
     this.pdfRupeeSymbol(commands, symbolX, y + 0.4, symbolSize);
     this.pdfText(commands, numberX, y, size, numberText);
+    return symbolX;
   }
 
   pdfRupeeSymbol(commands: string[], x: number, y: number, size: number) {
@@ -861,8 +892,42 @@ export class QuotationForm implements OnDestroy {
     return this.toNumber(this.quotation?.total_amount);
   }
 
-  previewDiscount() {
-    return this.toNumber(this.quotation?.discount_amount);
+  discountPercent(amount: number, base: number, percent = 0) {
+    return this.decimal(percent || (base > 0 ? amount * 100 / base : 0));
+  }
+
+  itemCost(item: any) {
+    return this.toNumber(item.qty) * this.toNumber(item.selling_price);
+  }
+
+  itemDiscountPercent(item: any) {
+    return Number(this.discountPercent(this.toNumber(item.discount_amount),
+      this.itemCost(item), this.toNumber(item.discount_percent)));
+  }
+
+  itemTotals(quotation: any) {
+    const totals = { cost: 0, discount: 0, amount: 0 };
+    for (const item of quotation.items || []) {
+      totals.cost += this.itemCost(item);
+      totals.discount += this.toNumber(item.discount_amount);
+      totals.amount += this.toNumber(item.amount);
+    }
+    return totals;
+  }
+
+  discountRows(quotation: any) {
+    const subtotal = this.toNumber(quotation.total_amount);
+    const totals = this.itemTotals(quotation);
+    const header = this.toNumber(quotation.discount_amount);
+    const rows = [];
+    if (totals.discount) {
+      rows.push({ label: `Item Discount (${this.discountPercent(totals.discount, totals.cost)}%)`, amount: totals.discount });
+    }
+    if (header) {
+      const percent = this.discountPercent(header, subtotal, this.toNumber(quotation.discount_percent));
+      rows.push({ label: `${totals.discount ? 'Header ' : ''}Discount (${percent}%)`, amount: header });
+    }
+    return rows;
   }
 
   previewNetAmount() {
