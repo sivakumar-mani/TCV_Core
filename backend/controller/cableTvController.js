@@ -2061,7 +2061,7 @@ const getLoAccounts = async (req, res) => {
         OR EXISTS (SELECT 1 FROM cable_customer_accounts pending_account WHERE pending_account.cable_customer_id = c.cable_customer_id AND pending_account.approval_group_id = pending_group.approval_group_id)
       )
     )`;
-    const filters = ["UPPER(COALESCE(c.network_type, '')) = 'LO'", "UPPER(COALESCE(c.customer_type, '')) = 'LEASE_LINE'"];
+    const filters = ["UPPER(COALESCE(c.network_type, '')) = 'LO'", "UPPER(COALESCE(c.customer_type, '')) IN ('LEASE_LINE', 'REGULAR')"];
     const values = [];
     if (search) {
       filters.push('(c.full_name LIKE ? OR c.customer_code LIKE ? OR stb.stb_no LIKE ?)');
@@ -2264,7 +2264,7 @@ const subscriptionGenerationRows = async (db, period, customerIds = []) => {
   const filters = [
     "c.approval_status = 'APPROVED'",
     "UPPER(COALESCE(c.status, '')) = 'ACTIVE'",
-    "UPPER(COALESCE(c.customer_type,'REGULAR')) NOT IN ('FREE','LEASE_LINE')",
+    "UPPER(COALESCE(c.customer_type,'REGULAR')) <> 'FREE'",
     `NOT EXISTS (
       SELECT 1 FROM cable_subscriptions existing
       WHERE existing.cable_customer_id = c.cable_customer_id
@@ -2289,7 +2289,9 @@ const subscriptionGenerationRows = async (db, period, customerIds = []) => {
             last_sub.subscription_year AS last_subscription_year,
             last_sub.expiry_date AS previous_end_date,
             ? AS start_date, ? AS expiry_date, ? AS days_in_month,
-            ROUND(COALESCE(cp.package_price, pkg.price, 0), 2) AS amount
+            ROUND(COALESCE(
+              CASE WHEN c.customer_type = 'LEASE_LINE' THEN NULLIF(c.recharge_amount, 0) END,
+              cp.package_price, pkg.price, 0), 2) AS amount
      FROM cable_tv_customers c
      INNER JOIN cable_customer_packages cp ON cp.customer_package_id = (
        SELECT cp2.customer_package_id
@@ -3155,7 +3157,8 @@ const getCableCustomers = async (req, res) => {
                    )
                  THEN 'Pending Payment'
                  WHEN UPPER(COALESCE(c.customer_type, 'REGULAR')) = 'FREE' THEN 'Free'
-                 WHEN UPPER(COALESCE(c.customer_type, 'REGULAR')) = 'LEASE_LINE' THEN 'Lease Line'
+                 WHEN c.network_type = 'LO' AND (c.status = 'DISCONNECTED' OR stb.status IS NULL)
+                   THEN COALESCE(NULLIF(c.status, 'LEASE_LINE'), 'ACTIVE')
                  ELSE COALESCE(CASE UPPER(stb.status)
                    WHEN 'ACTIVE' THEN 'Active' WHEN 'RETRIEVED' THEN 'Retrieved'
                    WHEN 'RETURNED' THEN 'Retrieved' WHEN 'FAULT' THEN 'Fault'
@@ -3540,7 +3543,7 @@ const addCableCustomer = async (req, res) => {
       await db.rollback();
       return res.status(400).json({ message: 'Customer Type must be Regular, Business, Free, or LO Lease Line' });
     }
-    const customerStatus=customerType==='FREE'?'FREE':customerType==='LEASE_LINE'?'LEASE_LINE':stbStatus;
+    const customerStatus = customerType === 'FREE' ? 'FREE' : customerType === 'LEASE_LINE' ? customerStatusForStbStatus(stbStatus) : stbStatus;
     const topupBase=customerType==='LEASE_LINE'?money(payload.topup_base_amount):0,topupGst=customerType==='LEASE_LINE'?18:0,rechargeAmount=money(topupBase*1.18);
     const [customerResult] = await db.query(
       `INSERT INTO cable_tv_customers (
@@ -3799,18 +3802,26 @@ const updateCableCustomer = async (req, res) => {
     if (!['REGULAR', 'BUSINESS','FREE','LEASE_LINE'].includes(customerType) || (customerType==='LEASE_LINE' && String(networkType).toUpperCase()!=='LO')) {
       return res.status(400).json({ message: 'Customer Type must be Regular, Business, Free, or LO Lease Line' });
     }
-    const customerStatus=customerType==='FREE'?'FREE':customerType==='LEASE_LINE'?'LEASE_LINE':String(payload.status||'ACTIVE').toUpperCase();
+    const requestedStatus = String(payload.status || 'ACTIVE').toUpperCase();
+    const customerStatus = customerType === 'FREE' ? 'FREE'
+      : requestedStatus === 'LEASE_LINE' ? customerStatusForStbStatus(payload.stb?.status) : requestedStatus;
     const topupBase=customerType==='LEASE_LINE'?money(payload.topup_base_amount):0,topupGst=customerType==='LEASE_LINE'?18:0,rechargeAmount=money(topupBase*1.18);
     const employeeId = await resolveEmployeeId(db, req, payload.installed_by_employee_id);
     await db.query(
       `UPDATE cable_tv_customers SET
-        network_id = ?, network_type = ?, customer_type = ?,topup_base_amount=?,topup_gst_percent=?,recharge_amount=?, legacy_customer_no = ?, full_name = ?, door_no = ?, location_id = ?,
+        network_id = ?, network_type = ?, customer_type = ?,
+        topup_base_amount = COALESCE(?, topup_base_amount),
+        topup_gst_percent = COALESCE(?, topup_gst_percent),
+        recharge_amount = COALESCE(?, recharge_amount), legacy_customer_no = ?, full_name = ?, door_no = ?, location_id = ?,
         area_id = ?, street_id = ?, city = ?, pincode = ?, mobile_no = ?, aadhaar_no = ?,
         alternate_mobile_no = ?, source_id = ?, installed_by_employee_id = ?,
         labour_service_charge = ?, status = ?, updated_at = NOW()
        WHERE cable_customer_id = ?`,
       [
-        networkId, networkType, customerType,topupBase,topupGst,rechargeAmount, nullable(payload.legacy_customer_no), payload.full_name, payload.door_no,
+        networkId, networkType, customerType,
+        ...(networkType === 'LO' && customerType === 'REGULAR'
+          ? [null, null, null] : [topupBase, topupGst, rechargeAmount]),
+        nullable(payload.legacy_customer_no), payload.full_name, payload.door_no,
         Number(payload.location_id), Number(payload.area_id), Number(payload.street_id), 'Chennai',
         nullable(addressMapping.pincode), payload.mobile_no, nullable(payload.aadhaar_no), nullable(payload.alternate_mobile_no),
         sourceId, employeeId, money(payload.labour_service_charge),
@@ -4298,7 +4309,7 @@ const addCustomerStb = async (req, res) => {
             ]
           );
         }
-        await db.query("UPDATE cable_tv_customers SET status = CASE WHEN customer_type IN ('FREE','LEASE_LINE') THEN customer_type ELSE ? END WHERE cable_customer_id = ?", [customerStatus, cableCustomerId]);
+        await db.query("UPDATE cable_tv_customers SET status = CASE WHEN customer_type = 'FREE' THEN customer_type ELSE ? END WHERE cable_customer_id = ?", [customerStatus, cableCustomerId]);
       }
       await db.commit();
       return res.status(201).json({
@@ -4415,7 +4426,7 @@ const addCustomerStb = async (req, res) => {
       created_by_user_id: createdBy
     });
     if (approvalStatus === 'APPROVED') {
-      await db.query("UPDATE cable_tv_customers SET status = CASE WHEN customer_type IN ('FREE','LEASE_LINE') THEN customer_type ELSE ? END WHERE cable_customer_id = ?", [customerStatus, cableCustomerId]);
+      await db.query("UPDATE cable_tv_customers SET status = CASE WHEN customer_type = 'FREE' THEN customer_type ELSE ? END WHERE cable_customer_id = ?", [customerStatus, cableCustomerId]);
     }
     await db.commit();
     return res.status(201).json({
@@ -4508,7 +4519,7 @@ const updateCustomerStb = async (req, res) => {
       }
     }
     await db.query(
-      "UPDATE cable_tv_customers SET status = CASE WHEN customer_type IN ('FREE','LEASE_LINE') THEN customer_type ELSE ? END WHERE cable_customer_id = ?",
+      "UPDATE cable_tv_customers SET status = CASE WHEN customer_type = 'FREE' THEN customer_type ELSE ? END WHERE cable_customer_id = ?",
       [customerStatusForStbStatus(stbStatus), cableCustomerId]
     );
     if (approvalGroupId) {

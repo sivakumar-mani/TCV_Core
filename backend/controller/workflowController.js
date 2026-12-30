@@ -502,7 +502,7 @@ const approveWorkflow = async (req, res) => {
                     );
                 }
                 await conn.query(
-                    "UPDATE cable_tv_customers SET status = CASE WHEN customer_type IN ('FREE','LEASE_LINE') THEN customer_type ELSE ? END, updated_at = NOW() WHERE cable_customer_id = ?",
+                    "UPDATE cable_tv_customers SET status = CASE WHEN customer_type = 'FREE' THEN customer_type ELSE ? END, updated_at = NOW() WHERE cable_customer_id = ?",
                     [customerStatusForStbStatus(desiredStatus), stb.cable_customer_id]
                 );
             }

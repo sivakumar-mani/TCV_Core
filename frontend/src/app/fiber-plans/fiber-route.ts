@@ -24,6 +24,19 @@ export class FiberRoute {
   readonly permissions = inject(PermissionService);
   readonly data = signal<RouteDetails | null>(null);
   readonly routes = signal<RouteLabel[]>([]);
+  readonly routeDescriptions: Partial<Record<number, string>> = {
+    1: 'Via Sripuram, Saraswarthipuram, Samudeeswari Nagar, Subbarayan Nagar, Ranga Nagar',
+    2: 'Rangathasamy 1st and 2nd Streets, Padasalai Street, Soloman Colony, Vellappan Street',
+    3: 'Soundramman Street, Kumarasamy Street, Parvathipuram',
+    4: 'Shankar Nagar, Pammal LIC Colony',
+    5: 'Devaraj Street, Navamani Street, Nehru Street, Jeevanandam Street, Champars Colony',
+    6: 'Pillaiyar Koil Street, MC Raja Street, Thiruneermalai Road, MGR Salai, Pavan',
+    7: 'Abdul Kalam Road, Thiruneermalai Road Magnum, RK',
+    8: 'Brown core hold on 2nd Street',
+    9: 'Green core hold on 2nd Street',
+    10: 'Blue core hold on 2nd Street',
+    11: 'Orange core – Shankar Nagar Chromepet, Adaikalam Nagar, BMC, New Colony',
+  };
   readonly loading = signal(true);
   readonly loadError = signal('');
   readonly editor = signal<Edit | null>(null);

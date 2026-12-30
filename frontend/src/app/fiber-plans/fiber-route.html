@@ -17,6 +17,9 @@
   @if (data(); as details) {
     <h2 [style.--route-color]="details.route.color" [class.dark-label]="[2, 4, 6].includes(details.route.number)">
       Route R-{{ details.route.number }}
+      @if (routeDescriptions[details.route.number]; as description) {
+        <span class="fw-normal">— {{ description }}</span>
+      }
     </h2>
     <div class="signal-search mb-3">
       <label class="form-label" for="signal-details-search">Search Signal Details</label>

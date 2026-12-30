@@ -50,7 +50,7 @@
 
   <nav class="detail-tabs" aria-label="Cable TV customer detail sections">
     <button
-      *ngFor="let tab of visibleTabs"
+      *ngFor="let tab of tabs"
       type="button"
       [class.active]="section === tab.key"
       (click)="switchSection(tab.key)">

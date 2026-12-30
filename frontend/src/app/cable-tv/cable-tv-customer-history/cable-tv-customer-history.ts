@@ -51,16 +51,6 @@ export class CableTvCustomerHistory {
     { key: 'connections', label: 'Connection' },
     { key: 'packages', label: 'Package' }
   ];
-  get isLoCustomer() {
-    const network = (this.lookups.networks || []).find(
-      (item: any) => Number(item.network_id) === Number(this.customer.network_id)
-    );
-    return String(network?.network_code || this.customer.network_code || this.customer.network_name || '')
-      .trim().toUpperCase() === 'LO';
-  }
-  get visibleTabs() {
-    return this.isLoCustomer ? this.tabs.filter(tab => tab.key !== 'subscriptions') : this.tabs;
-  }
   readonly sectionPermissionKeys: Record<Section, string> = {
     customer: 'CABLE_TV_CUSTOMERS',
     connections: 'CABLE_TV_CONNECTIONS',
@@ -537,10 +527,6 @@ export class CableTvCustomerHistory {
             this.customer = response.customer || {};
             this.customerSearchNo = '';
             this.oldCustomerSearchNo = '';
-            if (this.isLoCustomer && this.section === 'subscriptions') {
-              this.section = 'stbs';
-              this.buildForm();
-            }
             const reviewSection = this.reviewWorkflowSection;
             if (this.isReviewMode && reviewSection && this.section !== reviewSection) {
               this.section = reviewSection;
@@ -618,7 +604,6 @@ export class CableTvCustomerHistory {
   }
 
   switchSection(section: Section) {
-    if (this.isLoCustomer && section === 'subscriptions') return;
     if (this.section === section) return;
     this.section = section;
     this.showModal = false;

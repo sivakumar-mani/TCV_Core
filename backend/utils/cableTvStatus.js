@@ -18,7 +18,6 @@ const synchronizeLatestCustomerStbStatus = async (db, customerIds = []) => {
      )
      SET c.status = CASE
        WHEN UPPER(COALESCE(c.customer_type, 'REGULAR')) = 'FREE' THEN 'FREE'
-       WHEN UPPER(COALESCE(c.customer_type, 'REGULAR')) = 'LEASE_LINE' THEN 'LEASE_LINE'
        WHEN UPPER(stb.status) IN ('FAULT','FAULTY','DAMAGED','BROKEN','BURNT') THEN 'FAULT'
        WHEN UPPER(stb.status) IN ('RETRIEVED','RETURNED') THEN 'RETRIEVED'
        WHEN UPPER(stb.status) IN ('DISCONNECTED','VACATED','STB_LOST','OUTSTATION') THEN 'DISCONNECTED'

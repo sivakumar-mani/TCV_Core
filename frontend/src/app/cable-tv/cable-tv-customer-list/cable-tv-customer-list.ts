@@ -34,7 +34,7 @@ export class CableTvCustomerList {
     status: ''
   };
   readonly customerTypes = ['REGULAR', 'BUSINESS', 'FREE', 'LEASE_LINE'];
-  readonly statusOptions = ['ACTIVE', 'DISCONNECTED', 'FREE', 'LEASE_LINE', 'RETRIEVED', 'INACTIVE', 'SHIFTED', 'TRANSFERRED'];
+  readonly statusOptions = ['ACTIVE', 'DISCONNECTED', 'FREE', 'RETRIEVED', 'INACTIVE', 'SHIFTED', 'TRANSFERRED'];
   readonly customerActions = [
     { label: 'View', action: (row: any) => this.viewCustomer(row) },
     { label: 'Complaint', action: (row: any) => this.registerComplaint(row) },

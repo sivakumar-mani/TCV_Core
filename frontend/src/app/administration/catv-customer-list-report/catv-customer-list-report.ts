@@ -26,7 +26,7 @@ export class CatvCustomerListReport {
   page = 1;
   pageSize = 50;
   readonly pageSizes = [25, 50, 100];
-  readonly statuses = ['ACTIVE', 'INACTIVE', 'DISCONNECTED', 'SHIFTED', 'TRANSFERRED', 'RETRIEVED', 'FAULT', 'UPGRADE', 'FREE', 'LEASE_LINE'];
+  readonly statuses = ['ACTIVE', 'INACTIVE', 'DISCONNECTED', 'SHIFTED', 'TRANSFERRED', 'RETRIEVED', 'FAULT', 'UPGRADE', 'FREE'];
 
   constructor(private service: CableTvServices, private loader: NgxUiLoaderService, private snackbar: Snackbar) {}
 

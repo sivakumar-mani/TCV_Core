@@ -24,7 +24,7 @@ export class CatvCustomerPackageReport {
   totalCustomers = 0;
   page = 1;
   pageSize = 50;
-  readonly statuses = ['ACTIVE', 'INACTIVE', 'DISCONNECTED', 'SHIFTED', 'TRANSFERRED', 'RETRIEVED', 'FAULT', 'UPGRADE', 'FREE', 'LEASE_LINE'];
+  readonly statuses = ['ACTIVE', 'INACTIVE', 'DISCONNECTED', 'SHIFTED', 'TRANSFERRED', 'RETRIEVED', 'FAULT', 'UPGRADE', 'FREE'];
   readonly headers = ['New C No', 'Old C No', 'Customer Name', 'STB Number', 'Package Name', 'Package Price', 'Status'];
   constructor(private api: CableTvServices, private snackbar: Snackbar) {}
   ngOnInit() { this.loadReport(); }
