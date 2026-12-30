@@ -179,6 +179,11 @@ function startCatvWhatsAppNotifications(connection, env = process.env, logger = 
   if (!settings.enabled) return () => {};
   let transport, timer, retryTimer, stopped = false, starting = false, disposing = false;
   let restartRequested = false, authRequired = false, retryDelay = 30000;
+  let readyTimer, releaseStartup;
+  function clearReadyTimer() {
+    clearTimeout(readyTimer);
+    readyTimer = null;
+  }
   function scheduleRestart() {
     if (stopped || authRequired) return;
     manualWorker = null;
@@ -193,6 +198,7 @@ function startCatvWhatsAppNotifications(connection, env = process.env, logger = 
   async function dispose() {
     if (!transport) return;
     disposing = true;
+    clearReadyTimer();
     try { await transport.client.destroy(); transport = null; }
     finally { disposing = false; }
   }
@@ -207,13 +213,41 @@ function startCatvWhatsAppNotifications(connection, env = process.env, logger = 
       if (stopped) return;
       stage = 'browser configuration';
       transport = createWhatsAppClient(env, logger);
-      transport.client.on('disconnected', () => { if (!disposing) scheduleRestart(); });
-      transport.client.on('auth_failure', () => {
+      const current = transport;
+      const active = () => transport === current && !disposing && !stopped;
+      // initialize() can finish before ready, or remain pending during chat loading.
+      const stalled = new Promise(resolve => { releaseStartup = resolve; });
+      current.client.on('authenticated', () => {
+        if (!active() || authRequired || readyTimer || retryTimer || current.isReady()) return;
+        readyTimer = setTimeout(() => {
+          if (!active() || authRequired || current.isReady()) return;
+          clearReadyTimer();
+          logger.error('CATV WhatsApp authenticated but not ready after 5 minutes. Restarting the WhatsApp browser.');
+          scheduleRestart();
+          releaseStartup?.();
+        }, 300000);
+        readyTimer.unref?.();
+      });
+      current.client.on('qr', () => { if (active()) clearReadyTimer(); });
+      current.client.on('disconnected', () => {
+        if (!active()) return;
+        clearReadyTimer();
+        scheduleRestart();
+        releaseStartup?.();
+      });
+      current.client.on('auth_failure', () => {
+        if (!active()) return;
+        clearReadyTimer();
         authRequired = true;
+        releaseStartup?.();
         clearTimeout(retryTimer); retryTimer = null;
         logger.error('CATV WhatsApp requires relinking; automatic reconnect is paused.');
       });
-      transport.client.on('ready', () => { retryDelay = 30000; });
+      current.client.on('ready', () => {
+        if (!active()) return;
+        clearReadyTimer();
+        retryDelay = 30000;
+      });
       stage = 'worker configuration';
       const worker = createWorker(connection, transport, settings.groupId, logger, env);
       stage = 'database setup';
@@ -225,7 +259,7 @@ function startCatvWhatsAppNotifications(connection, env = process.env, logger = 
       void worker.tick();
       stage = 'browser initialization';
       logger.log('CATV WhatsApp starting browser; waiting for QR, authentication or ready.');
-      await transport.client.initialize();
+      await Promise.race([current.client.initialize(), stalled]);
     } catch (error) {
       manualWorker = null;
       clearInterval(timer);
@@ -238,6 +272,7 @@ function startCatvWhatsAppNotifications(connection, env = process.env, logger = 
       try { await dispose(); } catch { logger.error('CATV WhatsApp browser cleanup failed; will retry cleanup before reconnecting.'); }
       if (stage !== 'worker configuration') restartRequested = true;
     } finally {
+      releaseStartup = null;
       starting = false;
       if (stopped) { try { await dispose(); } catch {} }
       else if (restartRequested) scheduleRestart();
@@ -246,7 +281,9 @@ function startCatvWhatsAppNotifications(connection, env = process.env, logger = 
   void start();
   return () => {
     stopped = true; manualWorker = null;
+    clearReadyTimer();
     clearInterval(timer); clearTimeout(retryTimer);
+    releaseStartup?.();
     if (!starting) void dispose().catch(() => {});
   };
 }

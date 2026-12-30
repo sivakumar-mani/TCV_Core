@@ -16,7 +16,8 @@ for (const databaseFailure of [false, true]) {
       setTimeout: () => ({ unref() {} }), clearTimeout() {},
       setInterval: () => ({ unref() {} }), clearInterval: () => { cleared++; },
       require: name => {
-        if (name === 'whatsapp-web.js') return { Client, LocalAuth: class {} };
+        if (name === 'qrcode-terminal') return { generate() {} };
+      if (name === 'whatsapp-web.js') return { Client, LocalAuth: class {} };
         if (name === './catvComplaintCompletionLinks') return { completionConfig: () => null };
         if (name === '../controller/internetCustomerNumber') return require('../controller/internetCustomerNumber');
         return require(name);
@@ -37,12 +38,12 @@ for (const databaseFailure of [false, true]) {
   });
 }
 
-function lifecycle({ failFirst = false } = {}) {
+function lifecycle({ hang = false, failFirst = false } = {}) {
   const { EventEmitter } = require('node:events');
   const clients = [], retries = [], polls = new Set();
   class Client extends EventEmitter {
     constructor() { super(); clients.push(this); this.closed = false; }
-    async initialize() { if (failFirst && clients.length === 1) throw new Error('Temporary browser failure'); }
+    async initialize() { if (hang) return new Promise(() => {}); if (failFirst && clients.length === 1) throw new Error('Temporary browser failure'); }
     async destroy() { this.closed = true; this.emit('disconnected'); }
   }
   const context = { module: { exports: {} }, __dirname: '.', process: { env: {} },
@@ -51,6 +52,7 @@ function lifecycle({ failFirst = false } = {}) {
     setTimeout: (cb, delay) => { const item = { cb, delay, unref() {} }; retries.push(item); return item; },
     clearTimeout: item => { if (item) item.cancelled = true; },
     require: name => {
+      if (name === 'qrcode-terminal') return { generate() {} };
       if (name === 'whatsapp-web.js') return { Client, LocalAuth: class {} };
       if (name === './catvComplaintCompletionLinks') return { completionConfig: () => null };
       if (name === '../controller/internetCustomerNumber') return require('../controller/internetCustomerNumber');
@@ -106,3 +108,36 @@ test('stopping during startup prevents a late browser from remaining open', asyn
   assert.equal(f.retries.length, 0);
   assert.equal(f.polls.size, 0);
 });
+
+for (const hang of [false, true]) {
+  test('authenticated stall recovers once with pending initialization = ' + hang, async () => {
+    const f = lifecycle({ hang }); await settled();
+    const client = f.clients[0];
+    client.emit('authenticated');
+    client.emit('authenticated');
+    assert.equal(f.retries.length, 1);
+    assert.equal(f.retries[0].delay, 300000);
+    f.retries[0].cb(); await settled();
+    assert.equal(f.polls.size, 0);
+    assert.equal(f.retries[1].delay, 30000);
+    f.retries[1].cb(); await settled();
+    assert(client.closed);
+    assert.equal(f.clients.length, 2);
+    client.emit('disconnected');
+    assert.equal(f.retries.length, 2);
+    f.clients[1].emit('ready');
+    f.stop(); await settled();
+    assert(f.clients[1].closed);
+  });
+}
+
+for (const event of ['ready', 'qr', 'auth_failure']) {
+  test(event + ' cancels the authenticated startup timeout', async () => {
+    const f = lifecycle(); await settled();
+    f.clients[0].emit('authenticated');
+    f.clients[0].emit(event);
+    assert.equal(f.retries.length, 1);
+    assert(f.retries[0].cancelled);
+    f.stop(); await settled();
+  });
+}
